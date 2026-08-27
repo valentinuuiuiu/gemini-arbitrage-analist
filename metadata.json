@@ -1,0 +1,6 @@
+{
+  "name": "Analiza Sportiva AI",
+  "description": "Centru de comandă pentru analiză tactică și statistică de meciuri de fotbal cu AI (9router / OpenAI)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
