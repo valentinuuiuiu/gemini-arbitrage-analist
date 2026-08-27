@@ -59,6 +59,18 @@ export function Navbar({
         <nav className="hidden lg:flex items-center gap-1 bg-zinc-900/90 p-1 rounded-xl border border-zinc-800">
           <button
             type="button"
+            onClick={() => onSelectTab('orchestrator')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              activeTab === 'orchestrator'
+                ? 'bg-emerald-500 text-black shadow-sm'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            🤖 Swarm Chat
+          </button>
+
+          <button
+            type="button"
             onClick={() => onSelectTab('match')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
               activeTab === 'match'
@@ -267,6 +279,18 @@ export function Navbar({
 
       {/* Mobile Tab Navigation Strip */}
       <div className="lg:hidden flex items-center justify-between px-4 py-2 border-t border-zinc-900 bg-zinc-950 overflow-x-auto gap-1">
+        <button
+          type="button"
+          onClick={() => onSelectTab('orchestrator')}
+          className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
+            activeTab === 'orchestrator'
+              ? 'bg-emerald-500 text-black'
+              : 'text-zinc-400 bg-zinc-900'
+          }`}
+        >
+          🤖 Chat
+        </button>
+
         <button
           type="button"
           onClick={() => onSelectTab('match')}

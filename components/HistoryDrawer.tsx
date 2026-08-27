@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { SavedAnalysis } from '@/types/analysis';
-import { X, Search, Trash2, Award, ArrowRight, Download, Copy, Check, Database, Scale } from 'lucide-react';
+import { X, Search, Trash2, Award, ArrowRight, Download, Copy, Check, Database, Scale, FileText, Send } from 'lucide-react';
 import { formatAnalysisToMarkdown } from '@/lib/data';
 import { useAuth } from '@/context/AuthContext';
+import { ExportPdfModal } from './ExportPdfModal';
 
 interface HistoryDrawerProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export function HistoryDrawer({
   const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showPdfModal, setShowPdfModal] = useState(false);
 
   if (!isOpen) return null;
 
@@ -107,7 +109,18 @@ export function HistoryDrawer({
                 className="text-zinc-400 hover:text-emerald-400 flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Export</span>
+                <span>JSON</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowPdfModal(true)}
+                disabled={savedItems.length === 0}
+                className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
+                title="Export PDF & Distribuire Telegram / WhatsApp"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>PDF / Social</span>
               </button>
 
               {onOpenCompare && (
@@ -206,6 +219,12 @@ export function HistoryDrawer({
           )}
         </div>
       </div>
+
+      <ExportPdfModal
+        isOpen={showPdfModal}
+        onClose={() => setShowPdfModal(false)}
+        savedItems={savedItems}
+      />
     </div>
   );
 }

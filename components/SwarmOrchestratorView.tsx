@@ -1,4 +1,5 @@
 'use client';
+let msgCounter = 0;
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
@@ -109,7 +110,7 @@ export function SwarmOrchestratorView({
     const query = (textToSend || inputPrompt).trim();
     if (!query || isLoading) return;
 
-    const userMsgId = `user-${Date.now()}`;
+    const userMsgId = `user-${++msgCounter}`;
     const newUserMsg: OrchestratorMessage = {
       id: userMsgId,
       role: 'user',
@@ -138,7 +139,7 @@ export function SwarmOrchestratorView({
       const data = await res.json();
 
       if (data.success) {
-        const assistantMsgId = `orch-${Date.now()}`;
+        const assistantMsgId = `orch-${++msgCounter}`;
         const assistantMsg: OrchestratorMessage = {
           id: assistantMsgId,
           role: 'assistant',
@@ -154,7 +155,7 @@ export function SwarmOrchestratorView({
         setActiveLogAccordion((prev) => ({ ...prev, [assistantMsgId]: true }));
       } else {
         const errMsg: OrchestratorMessage = {
-          id: `err-${Date.now()}`,
+          id: `err-${++msgCounter}`,
           role: 'assistant',
           content: `⚠️ A apărut o problemă la procesare: ${data.error || 'Eroare necunoscută'}. Am pregătit oricum datele din cache-ul local.`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -164,7 +165,7 @@ export function SwarmOrchestratorView({
       }
     } catch (err: unknown) {
       const errMsg: OrchestratorMessage = {
-        id: `err-${Date.now()}`,
+        id: `err-${++msgCounter}`,
         role: 'assistant',
         content: `⚠️ Eroare de rețea: ${(err as Error).message}. Te rugăm să reîncerci.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),

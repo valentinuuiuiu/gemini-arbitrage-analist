@@ -15,6 +15,7 @@ import { CompareAnalysesView } from '@/components/CompareAnalysesView';
 import { RouterConfigModal } from '@/components/RouterConfigModal';
 import { HistoryDrawer } from '@/components/HistoryDrawer';
 import { AuthModal } from '@/components/AuthModal';
+import { SwarmOrchestratorView } from '@/components/SwarmOrchestratorView';
 import { useAuth } from '@/context/AuthContext';
 import { AlertCircle, RefreshCw, Server, Terminal, Zap } from 'lucide-react';
 
@@ -73,7 +74,7 @@ function DashboardContent() {
 
   const [routerStatus, setRouterStatus] = useState<'online' | 'offline' | 'checking'>('checking');
   const [pingMs, setPingMs] = useState<number | undefined>(undefined);
-  const [activeTab, setActiveTab] = useState<'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare'>('match');
+  const [activeTab, setActiveTab] = useState<'orchestrator' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare'>('orchestrator');
 
   // Modals state
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -364,6 +365,20 @@ function DashboardContent() {
 
       {/* Main Content Dashboard */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6" suppressHydrationWarning>
+        
+        {/* Tab 0: Swarm Orchestrator */}
+        {activeTab === 'orchestrator' && (
+          <div className="animate-fade-in">
+            <SwarmOrchestratorView 
+              onSelectMatchForAnalysis={(req) => {
+                setActiveTab('match');
+                handleFormSubmit(req as AnalyzeRequest, false);
+              }}
+              onOpenTicketsView={() => setActiveTab('tickets')}
+            />
+          </div>
+        )}
+
         {/* Tab 1: Single Match Deep Swarm Analysis */}
         {activeTab === 'match' && (
           <div className="space-y-6 animate-fade-in">

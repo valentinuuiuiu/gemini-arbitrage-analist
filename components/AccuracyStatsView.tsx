@@ -52,7 +52,7 @@ export function AccuracyStatsView({ onRefreshTrigger }: AccuracyStatsViewProps) 
   const [isUpdating, setIsUpdating] = useState(false);
   const [filterMarket, setFilterMarket] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'MARKETS' | 'BOOKMAKERS' | 'TABLE'>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'ROI_30D' | 'MARKETS' | 'BOOKMAKERS' | 'TABLE'>('OVERVIEW');
   const [showAddModal, setShowAddModal] = useState(false);
 
   // Form state for adding new prediction result
@@ -365,6 +365,19 @@ export function AccuracyStatsView({ onRefreshTrigger }: AccuracyStatsViewProps) 
 
         <button
           type="button"
+          onClick={() => setActiveTab('ROI_30D')}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+            activeTab === 'ROI_30D'
+              ? 'bg-zinc-800 text-emerald-400 border border-zinc-700 shadow-sm'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+          }`}
+        >
+          <Percent className="w-3.5 h-3.5" />
+          ROI & Agenți 30 Zile
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('MARKETS')}
           className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
             activeTab === 'MARKETS'
@@ -563,6 +576,128 @@ export function AccuracyStatsView({ onRefreshTrigger }: AccuracyStatsViewProps) 
                 </span>
               </div>
               <span className="text-emerald-400 font-semibold">Model stabil & verificat</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab: ROI & Agents 30 Days (Hypothetical Profit per Ticket) */}
+      {activeTab === 'ROI_30D' && (
+        <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-zinc-200 flex items-center gap-2">
+                <Percent className="w-4 h-4 text-emerald-400" />
+                Rata de Succes (ROI) & Profit Ipotetic per Bilet (Ultimele 30 Zile)
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Simulare financiară bazată pe miza standard de 100 RON per bilet generat de agenții swarm pe piețele de valoare.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 rounded-xl bg-purple-500/15 text-purple-400 border border-purple-500/30 text-xs font-bold">
+                ROI Global: +{stats?.roi ?? 0}%
+              </span>
+              <span className="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold">
+                Profit Net: +{Math.round((stats?.totalProfitUnits ?? 0) * 100)} RON
+              </span>
+            </div>
+          </div>
+
+          <div className="h-80 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={(stats?.trendData || []).map((t, idx, arr) => {
+                  const cumProfit = arr.slice(0, idx + 1).reduce((acc, curr) => acc + curr.profit, 0);
+                  const cumRoi = (cumProfit / (idx + 1)) * 100;
+                  return {
+                    date: t.period,
+                    'Profit Ipotetic (RON)': Math.round(cumProfit * 100),
+                    'ROI (%)': Number(cumRoi.toFixed(1)),
+                  };
+                })}
+                margin={{ top: 10, right: 15, left: -10, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="colorRoiProfit" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="colorRoiPct" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                <XAxis dataKey="date" stroke="#71717a" fontSize={11} tickLine={false} />
+                <YAxis yAxisId="left" stroke="#10b981" fontSize={11} tickLine={false} />
+                <YAxis yAxisId="right" orientation="right" stroke="#8b5cf6" fontSize={11} tickLine={false} />
+                <RechartsTooltip
+                  content={({ active, payload, label }) => {
+                    if (active && payload && payload.length) {
+                      return (
+                        <div className="p-3 rounded-xl bg-zinc-950/95 border border-zinc-800 text-xs shadow-xl backdrop-blur-md space-y-1">
+                          <p className="font-bold text-zinc-100">Data: {label}</p>
+                          <p className="text-emerald-400 font-semibold">
+                            Profit Ipotetic: +{payload[0]?.value} RON (miză 100 RON/bilet)
+                          </p>
+                          {payload[1] && (
+                            <p className="text-purple-400 font-semibold">
+                              Randament ROI: {payload[1]?.value}%
+                            </p>
+                          )}
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px' }} />
+                <Area
+                  yAxisId="left"
+                  type="monotone"
+                  dataKey="Profit Ipotetic (RON)"
+                  stroke="#10b981"
+                  strokeWidth={2.5}
+                  fillOpacity={1}
+                  fill="url(#colorRoiProfit)"
+                />
+                <Area
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="ROI (%)"
+                  stroke="#8b5cf6"
+                  strokeWidth={2}
+                  fillOpacity={1}
+                  fill="url(#colorRoiPct)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-zinc-800/80">
+            <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/60 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-zinc-400">Miză Standard per Bilet</p>
+                <p className="text-sm font-bold text-zinc-100 mt-0.5">100.00 RON</p>
+              </div>
+              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-lg">Fixă</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/60 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-zinc-400">Profit Mediu per Bilet Câștigat</p>
+                <p className="text-sm font-bold text-emerald-400 mt-0.5">~75.00 RON</p>
+              </div>
+              <span className="text-xs font-semibold text-purple-400 bg-purple-500/10 px-2 py-1 rounded-lg">Cotă @1.75</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/60 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-zinc-400">Eficiență Swarm Agents (30 Zile)</p>
+                <p className="text-sm font-bold text-amber-400 mt-0.5">{stats?.winRate ?? 0}% Rată Câștig</p>
+              </div>
+              <span className="text-xs font-semibold text-amber-400 bg-amber-500/10 px-2 py-1 rounded-lg">Optim</span>
             </div>
           </div>
         </div>
