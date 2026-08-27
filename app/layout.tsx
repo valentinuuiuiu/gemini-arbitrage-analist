@@ -1,25 +1,21 @@
-import type {Metadata} from 'next';
-import './globals.css'; // Global styles
+import type { Metadata } from 'next';
+import './globals.css';
+import { AuthProvider } from '@/context/AuthContext';
 
 export const metadata: Metadata = {
-  title: 'My Google AI Studio App',
-  description: 'An application built with Google AI Studio.',
-  openGraph: {
-    title: 'My Google AI Studio App',
-    description: 'An application built with Google AI Studio.',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'My Google AI Studio App',
-    description: 'An application built with Google AI Studio.',
-  },
+  title: 'Analiza Sportivă AI — Swarm Intelligence & 9router Gateway',
+  description: 'Centru de comandă pentru analiza meciurilor de fotbal (SuperLiga, UCL & Top Ligi) cu agenți swarm și gateway 9router pe SQLite.',
 };
 
-export default function RootLayout({children}: {children: React.ReactNode}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body suppressHydrationWarning>{children}</body>
+    <html lang="ro" className="dark" suppressHydrationWarning>
+      <body className="bg-[#09090b] text-[#fafafa] antialiased min-h-screen selection:bg-emerald-500 selection:text-black" suppressHydrationWarning>
+        <AuthProvider>
+          {children}
+        </AuthProvider>
+      </body>
     </html>
   );
 }
+

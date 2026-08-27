@@ -49,29 +49,29 @@ export function SwarmProgress({ isLoading }: SwarmProgressProps) {
 
 
   return (
-    <div className="rounded-2xl border border-emerald-500/30 bg-[#0b1424] p-6 shadow-xl space-y-4 animate-fade-in">
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900/90 p-5 sm:p-6 shadow-xl space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <Loader2 className="w-5 h-5 text-emerald-400 animate-spin" />
-          <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-            Echipa de Analiză Sportivă AI Procesează Meciul...
+          <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+            Echipa AI Swarm Procesează Meciul...
           </h3>
         </div>
-        <span className="text-xs font-mono text-emerald-400 bg-emerald-950/60 px-2.5 py-1 rounded-full border border-emerald-500/30">
+        <span className="text-xs font-mono text-emerald-400 bg-emerald-950/60 px-2.5 py-1 rounded-md border border-emerald-500/30">
           Pasul {activeStage + 1} din {STAGES.length}
         </span>
       </div>
 
       {/* Progress Line */}
-      <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+      <div className="w-full bg-zinc-950 h-2 rounded-full overflow-hidden border border-zinc-800">
         <div
-          className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 transition-all duration-700 ease-out"
+          className="h-full bg-emerald-500 transition-all duration-700 ease-out"
           style={{ width: `${((activeStage + 1) / STAGES.length) * 100}%` }}
         />
       </div>
 
       {/* Swarm Agents Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
         {STAGES.map((st, index) => {
           const Icon = st.icon;
           const isDone = index < activeStage;
@@ -80,29 +80,29 @@ export function SwarmProgress({ isLoading }: SwarmProgressProps) {
           return (
             <div
               key={st.title}
-              className={`p-3.5 rounded-xl border transition-all ${
+              className={`p-3.5 rounded-lg border transition-colors ${
                 isCurrent
-                  ? 'bg-emerald-950/40 border-emerald-500/60 shadow-lg shadow-emerald-500/10'
+                  ? 'bg-zinc-950 border-emerald-500'
                   : isDone
-                  ? 'bg-slate-900/60 border-slate-700/60 opacity-80'
-                  : 'bg-slate-900/20 border-slate-800/40 opacity-40'
+                  ? 'bg-zinc-950/60 border-zinc-800 text-zinc-300'
+                  : 'bg-zinc-950/30 border-zinc-900 opacity-40'
               }`}
             >
               <div className="flex items-center gap-2 mb-1.5">
                 <div
-                  className={`p-1.5 rounded-lg ${
+                  className={`p-1.5 rounded ${
                     isCurrent
-                      ? 'bg-emerald-500 text-slate-950'
+                      ? 'bg-emerald-500 text-zinc-950'
                       : isDone
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'bg-slate-800 text-slate-400'
+                      ? 'bg-emerald-500/20 text-emerald-400'
+                      : 'bg-zinc-800 text-zinc-400'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
                 </div>
-                <span className="text-xs font-bold text-slate-200">{st.title}</span>
+                <span className="text-xs font-bold text-zinc-200">{st.title}</span>
               </div>
-              <p className="text-[11px] text-slate-400 leading-tight">{st.desc}</p>
+              <p className="text-[11px] text-zinc-400 leading-normal">{st.desc}</p>
             </div>
           );
         })}

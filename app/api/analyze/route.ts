@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AnalyzeRequest } from '@/types/analysis';
 import { callSportsAI } from '@/lib/router';
+import { generateCacheKey, generateMatchCacheKey } from '@/lib/cache-key';
+import { getMatchFromCache, saveMatchToCache } from '@/lib/db';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as AnalyzeRequest;
+    const body = (await req.json()) as AnalyzeRequest & { forceRefresh?: boolean };
 
     if (!body.home || !body.away) {
       return NextResponse.json(
@@ -16,12 +18,43 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // 1. Generate unique deterministic cache key using the dedicated criteria utility
+    const cacheKey = generateMatchCacheKey({
+      liga: body.liga,
+      home: body.home,
+      away: body.away,
+      date: body.date,
+    });
+
+    // 2. Check SQLite cache before initiating an AI request (unless forced refresh)
+    if (!body.forceRefresh) {
+      const cached = await getMatchFromCache(cacheKey);
+      if (cached) {
+        return NextResponse.json({
+          success: true,
+          data: cached.verdict,
+          source: `${cached.source} (Cache SQLite)`,
+          fromCache: true,
+          cacheKey,
+          cachedAt: cached.createdAt,
+          hitCount: cached.hitCount,
+        });
+      }
+    }
+
+    // 3. Cache miss: Initiate Swarm AI request via 9router Gateway / Fallback
     const { result, source } = await callSportsAI(body, body.customRouterConfig);
+
+    // 4. Store generated result in SQLite database to prevent redundant calls
+    await saveMatchToCache(cacheKey, body, result, source);
 
     return NextResponse.json({
       success: true,
       data: result,
       source,
+      fromCache: false,
+      cacheKey,
+      hitCount: 1,
     });
   } catch (error: unknown) {
     const errMessage = (error as Error).message || 'Eroare necunoscută la procesarea analizei.';
@@ -37,3 +70,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+

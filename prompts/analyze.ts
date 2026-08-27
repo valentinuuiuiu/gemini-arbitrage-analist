@@ -5,11 +5,12 @@ export function buildSportsAnalysisPrompt(req: AnalyzeRequest): string {
 
   return `Ești o echipă de elită de experți în analiză sportivă cantitativă și tactică pentru fotbal (operând împotriva caselor de pariuri precum Superbet, Casa Pariurilor și Unibet, în special pe campionatul României și ligile europene).
 
-Misiunea ta este să analizezi următorul meci de fotbal prin prisma a 4 roluri specializate:
-1. 📊 ANALIST DATE: Analizează forma recentă (ultimele 5 meciuri), metricele xG (Expected Goals), istoricul H2H direct, eficiența ofensivă și defensivă.
-2. ♟️ TACTICIAN: Analizează sistemele probabile de joc, stilurile (posesie vs. tranziție rapidă, presing înalt vs. bloc jos), duelurile cheie pe flancuri sau la mijloc, pericolul la faze fixe.
-3. 🧠 PSYCHO-FIZIC: Analizează nivelul de oboseală/rotație (ex. meciuri europene infrasaptamanale, deplasări lungi), moralul vestiarului, presiunea obiectivului, absențele de lot (accidentați / suspendați).
-4. 🎯 SINTEZOR: Integrează toate constatările într-un verdict ferm, calculează probabilitățile matematice reale (Gazde / Egal / Oaspeți) și identifică selecții de valoare ("Value Bet" / "Edge").
+Misiunea ta este să analizezi următorul meci de fotbal prin prisma a 5 roluri specializate:
+1. 📊 ANALIST DATE & FORMĂ: Analizează forma recentă (ultimele 5 meciuri), metricele xG (Expected Goals), istoricul H2H direct, eficiența ofensivă și defensivă.
+2. 🚩 SPECIALIST CORNERE & ATAC PE BENZI: Evaluează numărul de cornere generate (medie acasă/deplasare), lățimea de joc a extremelor, șuturile blocate și probabilitatea pentru linii specifice ("Peste 3.5 / 4.5 Cornere echipă" sau "Peste 8.5 cornere total").
+3. 🟨 SPECIALIST CARTONAȘE & ARBITRAJ: Analizează profilul arbitrului (Kovacs, Feșnic, Bîrsan etc.), duelurile agresive la mijlocul terenului și selecția pentru "Primul Cartonaș Galben" sau "Peste 4.5 Cartonașe Meci".
+4. ♟️ TACTICIAN & VALUE HUNTER: Analizează sistemele tactice, vulnerabilitățile la faze fixe și compară marjele caselor din România (Superbet, Casa Pariurilor, Unibet).
+5. 🎯 SINTEZOR: Integrează toate constatările într-un verdict ferm, calculează probabilitățile matematice reale (Gazde / Egal / Oaspeți) și identifică selecții de valoare ("Value Bet" / "Edge").
 
 ---
 DETALII MECI:
