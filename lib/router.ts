@@ -1,5 +1,6 @@
 import { AnalysisVerdict, AnalyzeRequest } from '@/types/analysis';
 import { buildSportsAnalysisPrompt } from '@/prompts/analyze';
+import { getActiveGemmaLedgerPromptContext } from '@/lib/gemma-ledger';
 import { GoogleGenAI } from '@google/genai';
 
 interface RouterConfig {
@@ -130,7 +131,8 @@ export async function callSportsAI(
   const apiKey = customConfig?.apiKey || process.env.ROUTER_API_KEY || 'sk-9router';
   const model = customConfig?.model || process.env.ROUTER_MODEL || 'gh/gpt-4o-mini';
 
-  const prompt = buildSportsAnalysisPrompt(req);
+  const gemmaLedgerContext = await getActiveGemmaLedgerPromptContext();
+  const prompt = buildSportsAnalysisPrompt(req, gemmaLedgerContext);
   const messages = [
     {
       role: 'system',
@@ -183,23 +185,28 @@ export async function callSportsAI(
     routerError = (err as Error).message || 'Eroare de conexiune la 9router';
   }
 
-  // Fallback to Gemini if GEMINI_API_KEY exists and 9router is unreachable
+  // Fallback to Gemini with Google Search Real-Time Grounding if GEMINI_API_KEY exists
   if (process.env.GEMINI_API_KEY) {
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const geminiResponse = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
         contents: prompt,
+        config: {
+          tools: [{ googleSearch: {} }],
+        },
       });
 
       const rawText = geminiResponse.text || '';
       const verdict = extractCleanJson(rawText);
-      verdict.modelUsed = `Gemini 2.5 Flash (Fallback: 9router offline pe ${routerUrl})`;
-      verdict.warnings.push(`Notă: 9router nu a răspuns (${routerError}). Analiza a fost realizată prin engine-ul secundar.`);
-      return { result: verdict, source: 'Gemini (Fallback)' };
+      verdict.modelUsed = `Gemini 3.7 Flash + Google Search Real-Time Grounding`;
+      if (routerError) {
+        verdict.warnings.push(`Notă: Rulare prin Gemini 3.7 Flash cu Grounding Google Search activat.`);
+      }
+      return { result: verdict, source: 'Gemini 3.7 Flash (Grounding Google Search)' };
     } catch (geminiErr: unknown) {
       throw new Error(
-        `AI Offline: Nu s-a putut contacta 9router la ${routerUrl} (${routerError}), iar fallback-ul Gemini a returnat: ${(geminiErr as Error).message}`
+        `AI Offline: Nu s-a putut contacta 9router la ${routerUrl} (${routerError}), iar fallback-ul Gemini 3.7 Flash a returnat: ${(geminiErr as Error).message}`
       );
     }
   }

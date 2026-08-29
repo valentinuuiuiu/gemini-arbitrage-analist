@@ -1,16 +1,33 @@
 import { AnalyzeRequest } from '@/types/analysis';
 
-export function buildSportsAnalysisPrompt(req: AnalyzeRequest): string {
+export function buildSportsAnalysisPrompt(req: AnalyzeRequest, gemmaLedgerDirectives?: string): string {
   const { liga, home, away, date, note, stats } = req;
+  const now = new Date();
+  const currentDateStr = now.toISOString().slice(0, 10);
+  const currentFormattedDate = now.toLocaleDateString('ro-RO', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
 
-  return `Ești o echipă de elită de experți în analiză sportivă cantitativă și tactică pentru fotbal (operând împotriva caselor de pariuri precum Superbet, Casa Pariurilor și Unibet, în special pe campionatul României și ligile europene).
+  return `Ești o echipă de elită de experți în analiză sportivă cantitativă și tactică pentru fotbal (operând împotriva caselor de pariuri din România: Superbet, Casa Pariurilor și Unibet).
 
-Misiunea ta este să analizezi următorul meci de fotbal prin prisma a 5 roluri specializate:
-1. 📊 ANALIST DATE & FORMĂ: Analizează forma recentă (ultimele 5 meciuri), metricele xG (Expected Goals), istoricul H2H direct, eficiența ofensivă și defensivă.
+📅 ANCORĂ TEMPORALĂ & CALIBRARE LA DATE REALE:
+- Data și ora curentă reală: ${currentDateStr} (${currentFormattedDate})
+- Sezonul competițional în desfășurare: 2026/2027
+- Data programată a meciului analizat: ${date || `${currentDateStr} (Astăzi/Următoarea etapă)`}
+- ATENȚIE CRUCIALĂ: Toate analizele, clasamentele, loturile actualizate, transferurile și forma ultimelor 5 meciuri trebuie calibrate STRICT la această dată curentă (${currentDateStr}). Nu folosi loturi sau date vechi din 2023 sau 2024. Caută și analizează realitățile actuale ale echipelor.
+
+Misiunea ta este să analizezi următorul meci de fotbal prin prisma a 6 roluri specializate:
+1. 📊 QUANT & xG ANALYST: Analizează forma recentă reală (ultimele 5 meciuri), metricele xG (Expected Goals), istoricul H2H direct, eficiența ofensivă și defensivă.
 2. 🚩 SPECIALIST CORNERE & ATAC PE BENZI: Evaluează numărul de cornere generate (medie acasă/deplasare), lățimea de joc a extremelor, șuturile blocate și probabilitatea pentru linii specifice ("Peste 3.5 / 4.5 Cornere echipă" sau "Peste 8.5 cornere total").
-3. 🟨 SPECIALIST CARTONAȘE & ARBITRAJ: Analizează profilul arbitrului (Kovacs, Feșnic, Bîrsan etc.), duelurile agresive la mijlocul terenului și selecția pentru "Primul Cartonaș Galben" sau "Peste 4.5 Cartonașe Meci".
-4. ♟️ TACTICIAN & VALUE HUNTER: Analizează sistemele tactice, vulnerabilitățile la faze fixe și compară marjele caselor din România (Superbet, Casa Pariurilor, Unibet).
-5. 🎯 SINTEZOR: Integrează toate constatările într-un verdict ferm, calculează probabilitățile matematice reale (Gazde / Egal / Oaspeți) și identifică selecții de valoare ("Value Bet" / "Edge").
+3. 🟨 SPECIALIST CARTONAȘE & ARBITRAJ: Analizează profilul arbitrului (Kovacs, Feșnic, Bîrsan, arbitri internaționali), duelurile agresive la mijlocul terenului și selecția pentru "Total Cartonașe Meci" sau "Peste 1.5 Cartonașe Echipă".
+4. 🧠 CONTEXT & MOTIVATION SPECIALIST: Evaluează psihologia patronatului (declarații, schimbări premature), presiunea băncii tehnice, oboseala europeană (UEFA hangover), rotația lotului și meciurile cu miză asimetrică.
+5. ♟️ TACTICIAN & VALUE HUNTER: Analizează sistemele tactice, vulnerabilitățile la faze fixe și compară marjele caselor din România (Superbet, Casa Pariurilor, Unibet).
+6. 🛡️ GEMMA-LEDGER AUDITOR: Auditează deciziile fiecărui agent în raport cu greșelile din meciurile trecute pentru auto-corectare continuă.
+
+${gemmaLedgerDirectives ? `\n${gemmaLedgerDirectives}\n` : ''}
 
 ---
 DETALII MECI:

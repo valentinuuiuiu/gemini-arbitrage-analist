@@ -16,6 +16,8 @@ import { RouterConfigModal } from '@/components/RouterConfigModal';
 import { HistoryDrawer } from '@/components/HistoryDrawer';
 import { AuthModal } from '@/components/AuthModal';
 import { SwarmOrchestratorView } from '@/components/SwarmOrchestratorView';
+import { GemmaLedgerView } from '@/components/GemmaLedgerView';
+import { RevolutBankrollView } from '@/components/RevolutBankrollView';
 import { useAuth } from '@/context/AuthContext';
 import { AlertCircle, RefreshCw, Server, Terminal, Zap } from 'lucide-react';
 
@@ -74,7 +76,7 @@ function DashboardContent() {
 
   const [routerStatus, setRouterStatus] = useState<'online' | 'offline' | 'checking'>('checking');
   const [pingMs, setPingMs] = useState<number | undefined>(undefined);
-  const [activeTab, setActiveTab] = useState<'orchestrator' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare'>('orchestrator');
+  const [activeTab, setActiveTab] = useState<'orchestrator' | 'ledger' | 'revolut' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare'>('orchestrator');
 
   // Modals state
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -376,6 +378,33 @@ function DashboardContent() {
               }}
               onOpenTicketsView={() => setActiveTab('tickets')}
             />
+          </div>
+        )}
+
+        {/* Tab 0.5: Gemma-Ledger Agent & Real-Time Decision Ledger */}
+        {activeTab === 'ledger' && (
+          <div className="animate-fade-in">
+            <GemmaLedgerView
+              onAnalyzeMatch={(home, away, liga) => {
+                setActiveTab('match');
+                handleFormSubmit(
+                  {
+                    home,
+                    away,
+                    liga: liga || 'SuperLiga România',
+                    date: '2026-08-30 20:30',
+                  },
+                  false
+                );
+              }}
+            />
+          </div>
+        )}
+
+        {/* Tab 0.6: Revolut Bankroll & Kelly Criterion Auto-Execution Engine */}
+        {activeTab === 'revolut' && (
+          <div className="animate-fade-in">
+            <RevolutBankrollView />
           </div>
         )}
 

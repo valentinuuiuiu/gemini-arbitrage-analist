@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
-import { History, Settings, Zap, User, LogOut, Activity } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { History, Settings, Zap, User, LogOut, Activity, Target, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 interface NavbarProps {
-  activeTab: 'orchestrator' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare';
-  onSelectTab: (tab: 'orchestrator' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare') => void;
+  activeTab: 'orchestrator' | 'ledger' | 'revolut' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare';
+  onSelectTab: (tab: 'orchestrator' | 'ledger' | 'revolut' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare') => void;
   routerStatus: 'online' | 'offline' | 'checking';
   pingMs?: number;
   model: string;
@@ -31,26 +31,52 @@ export function Navbar({
 }: NavbarProps) {
   const { user, logout } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [accuracyStats, setAccuracyStats] = useState<{ winRate: number; errorRate: number } | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchAccuracy = async () => {
+      try {
+        const res = await fetch('/api/ledger/scorecard');
+        const json = await res.json();
+        if (isMounted && json.success && json.data?.overall) {
+          setAccuracyStats({
+            winRate: json.data.overall.winRate,
+            errorRate: json.data.overall.errorRate,
+          });
+        }
+      } catch (err) {
+        // fail silently
+      }
+    };
+    
+    fetchAccuracy();
+    const interval = setInterval(fetchAccuracy, 30000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/95 backdrop-blur-md transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         {/* Brand & Identity */}
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-emerald-500 flex items-center justify-center shadow-sm shadow-emerald-500/20 shrink-0">
-            <Zap className="w-5 h-5 text-zinc-950 fill-zinc-950" />
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0 border border-amber-300/30">
+            <Zap className="w-5 h-5 text-black fill-black" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-sm sm:text-base font-black tracking-tight uppercase text-white">
-                Analiza Sportivă <span className="text-emerald-400">AI</span>
+                Gemma-Claw <span className="gemini-gold-gradient font-black">AgentX</span>
               </h1>
-              <span className="hidden md:inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-zinc-800 text-zinc-300 border border-zinc-700">
-                v2.5 Swarm
+              <span className="hidden md:inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                Gemini Classic
               </span>
             </div>
-            <p className="text-[10px] text-zinc-400 font-medium hidden sm:block">
-              Inteligență Sportivă • SuperLiga, UCL & Top Ligi • Cotații Ro
+            <p className="text-[10px] text-amber-200/70 font-mono hidden sm:block">
+              TRADE-NEXUS • Swarm Signals & Surebets Core
             </p>
           </div>
         </div>
@@ -60,9 +86,9 @@ export function Navbar({
           <button
             type="button"
             onClick={() => onSelectTab('orchestrator')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'orchestrator'
-                ? 'bg-emerald-500 text-black shadow-sm'
+                ? 'bg-amber-400 text-black shadow-md shadow-amber-500/20 font-black'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -71,10 +97,34 @@ export function Navbar({
 
           <button
             type="button"
+            onClick={() => onSelectTab('ledger')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              activeTab === 'ledger'
+                ? 'bg-amber-400 text-black shadow-md shadow-amber-500/20 font-black'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            🛡️ Gemma-Ledger
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab('revolut')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeTab === 'revolut'
+                ? 'bg-emerald-400 text-black shadow-md shadow-emerald-500/20 font-black'
+                : 'text-emerald-400 hover:text-emerald-300'
+            }`}
+          >
+            💳 Revolut Bankroll
+          </button>
+
+          <button
+            type="button"
             onClick={() => onSelectTab('match')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'match'
-                ? 'bg-emerald-500 text-black shadow-sm'
+                ? 'bg-amber-400 text-black shadow-md shadow-amber-500/20 font-black'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -84,9 +134,9 @@ export function Navbar({
           <button
             type="button"
             onClick={() => onSelectTab('tickets')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'tickets'
-                ? 'bg-emerald-500 text-black shadow-sm'
+                ? 'bg-amber-400 text-black shadow-md shadow-amber-500/20 font-black'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -96,9 +146,9 @@ export function Navbar({
           <button
             type="button"
             onClick={() => onSelectTab('knowledge')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'knowledge'
-                ? 'bg-purple-600 text-white shadow-sm'
+                ? 'bg-amber-400 text-black shadow-md shadow-amber-500/20 font-black'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -108,9 +158,9 @@ export function Navbar({
           <button
             type="button"
             onClick={() => onSelectTab('jobs')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'jobs'
-                ? 'bg-sky-500 text-black shadow-sm'
+                ? 'bg-amber-400 text-black shadow-md shadow-amber-500/20 font-black'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -120,9 +170,9 @@ export function Navbar({
           <button
             type="button"
             onClick={() => onSelectTab('analytics')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'analytics'
-                ? 'bg-emerald-500 text-black shadow-sm'
+                ? 'bg-amber-400 text-black shadow-md shadow-amber-500/20 font-black'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -132,9 +182,9 @@ export function Navbar({
           <button
             type="button"
             onClick={() => onSelectTab('compare')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'compare'
-                ? 'bg-amber-500 text-black shadow-sm'
+                ? 'bg-amber-400 text-black shadow-md shadow-amber-500/20 font-black'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -144,6 +194,41 @@ export function Navbar({
 
         {/* Action Controls & Indicators */}
         <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Accuracy Monitor Badge */}
+          {accuracyStats && (
+            <button
+              type="button"
+              onClick={() => onSelectTab('ledger')}
+              title={accuracyStats.winRate < 65 ? "Acuratețe scăzută - Necesită calibrare manuală" : "Rată de succes optimă - Calibrare Automată Activă"}
+              className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-left transition-colors ${
+                accuracyStats.winRate < 65
+                  ? 'bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-400'
+                  : 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 text-emerald-400'
+              }`}
+            >
+              {accuracyStats.winRate < 65 ? (
+                <ShieldAlert className="w-4 h-4 shrink-0 animate-pulse" />
+              ) : (
+                <Target className="w-4 h-4 shrink-0" />
+              )}
+              <div className="flex flex-col items-start leading-none">
+                <span className="text-[9px] uppercase font-bold opacity-80 tracking-wider">
+                  {accuracyStats.winRate < 65 ? 'Calibrare Necesară' : 'Auto Calibrat'}
+                </span>
+                <span className="font-mono text-[11px] font-bold">
+                  {accuracyStats.winRate}% WIN
+                </span>
+              </div>
+            </button>
+          )}
+
+          {/* Live Temporal Calibration Badge */}
+          <div className="hidden xl:flex items-center gap-1.5 bg-zinc-900 px-2.5 py-1.5 rounded-lg border border-zinc-800 text-[11px] font-mono text-zinc-300">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>{new Date().toLocaleDateString('ro-RO', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+            <span className="text-[10px] text-amber-400 font-bold">• 2026/2027</span>
+          </div>
+
           {/* 9router Status Indicator */}
           <button
             type="button"
@@ -284,11 +369,35 @@ export function Navbar({
           onClick={() => onSelectTab('orchestrator')}
           className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
             activeTab === 'orchestrator'
-              ? 'bg-emerald-500 text-black'
+              ? 'bg-amber-400 text-black'
               : 'text-zinc-400 bg-zinc-900'
           }`}
         >
           🤖 Chat
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTab('ledger')}
+          className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
+            activeTab === 'ledger'
+              ? 'bg-amber-400 text-black'
+              : 'text-zinc-400 bg-zinc-900'
+          }`}
+        >
+          🛡️ Ledger
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTab('revolut')}
+          className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
+            activeTab === 'revolut'
+              ? 'bg-emerald-400 text-black'
+              : 'text-emerald-400 bg-zinc-900'
+          }`}
+        >
+          💳 Revolut
         </button>
 
         <button

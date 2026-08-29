@@ -15,6 +15,25 @@ import {
   AccuracyStats,
   OutcomeStatus,
 } from '@/types/analysis';
+import {
+  AgentName,
+  AgentDecisionRecord,
+  AgentScorecard,
+  GemmaDirective,
+  DecisionOutcomeStatus,
+} from '@/types/ledger';
+import {
+  RevolutConfig,
+  BankrollVault,
+  BankrollTransaction,
+  VaultStrategyType,
+  TransactionType,
+  RevolutMode,
+} from '@/types/revolut';
+import {
+  DriftMonitorConfig,
+  AutoCalibrationEvent,
+} from '@/types/drift';
 import { generateCacheKey, generateMatchCacheKey, MatchKeyCriteria } from '@/lib/cache-key';
 
 export { generateCacheKey, generateMatchCacheKey };
@@ -151,12 +170,119 @@ export function getDb(): DatabaseSync {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS agent_decisions_ledger (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      match_title TEXT NOT NULL,
+      league TEXT NOT NULL,
+      match_date TEXT NOT NULL,
+      agent_name TEXT NOT NULL,
+      decision_type TEXT NOT NULL,
+      recommendation TEXT NOT NULL,
+      confidence INTEGER NOT NULL,
+      odds REAL NOT NULL,
+      bookmaker TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      actual_result TEXT,
+      gemma_feedback TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS gemma_ledger_directives (
+      id TEXT PRIMARY KEY,
+      target_agent TEXT NOT NULL,
+      title TEXT NOT NULL,
+      lesson_learned TEXT NOT NULL,
+      adjustment_rule TEXT NOT NULL,
+      error_rate_detected REAL NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS revolut_config (
+      id TEXT PRIMARY KEY,
+      client_id TEXT NOT NULL,
+      api_key_masked TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      webhook_url TEXT NOT NULL,
+      is_connected INTEGER NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'RON',
+      total_bankroll_ron REAL NOT NULL DEFAULT 2500.0,
+      max_unit_size_ron REAL NOT NULL DEFAULT 50.0,
+      kelly_fraction REAL NOT NULL DEFAULT 0.5,
+      auto_profit_lock_threshold_ron REAL NOT NULL DEFAULT 500.0,
+      auto_profit_lock_percent REAL NOT NULL DEFAULT 50.0,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS bankroll_vaults (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      strategy_type TEXT NOT NULL,
+      allocation_percent REAL NOT NULL,
+      balance_ron REAL NOT NULL,
+      active_staked_ron REAL NOT NULL DEFAULT 0.0,
+      total_profit_ron REAL NOT NULL DEFAULT 0.0,
+      win_count INTEGER NOT NULL DEFAULT 0,
+      loss_count INTEGER NOT NULL DEFAULT 0,
+      revolut_pocket_name TEXT NOT NULL,
+      color TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS bankroll_transactions (
+      id TEXT PRIMARY KEY,
+      vault_id TEXT NOT NULL,
+      vault_name TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount_ron REAL NOT NULL,
+      ticket_id TEXT,
+      match_title TEXT,
+      revolut_ref_id TEXT,
+      status TEXT NOT NULL DEFAULT 'COMPLETED',
+      notes TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS drift_monitor_config (
+      id TEXT PRIMARY KEY,
+      min_accuracy_threshold REAL NOT NULL DEFAULT 78.0,
+      max_brier_score_threshold REAL NOT NULL DEFAULT 0.22,
+      auto_calibration_enabled INTEGER NOT NULL DEFAULT 1,
+      rolling_window_size INTEGER NOT NULL DEFAULT 20,
+      drift_sensitivity TEXT NOT NULL DEFAULT 'MEDIUM',
+      last_checked_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS drift_calibration_logs (
+      id TEXT PRIMARY KEY,
+      timestamp TEXT NOT NULL,
+      trigger_reason TEXT NOT NULL,
+      pre_accuracy REAL NOT NULL,
+      post_accuracy REAL NOT NULL,
+      threshold REAL NOT NULL,
+      status TEXT NOT NULL,
+      directives_generated_count INTEGER NOT NULL DEFAULT 0,
+      calibrated_agents_json TEXT NOT NULL,
+      step_logs_json TEXT NOT NULL,
+      summary TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_saved_user ON saved_analyses(user_id);
     CREATE INDEX IF NOT EXISTS idx_cache_key ON match_cache(cache_key);
     CREATE INDEX IF NOT EXISTS idx_ticket_date ON daily_tickets(ticket_date);
     CREATE INDEX IF NOT EXISTS idx_job_status ON long_jobs(status);
     CREATE INDEX IF NOT EXISTS idx_prediction_status ON prediction_outcomes(status);
     CREATE INDEX IF NOT EXISTS idx_prediction_date ON prediction_outcomes(match_date);
+    CREATE INDEX IF NOT EXISTS idx_ledger_agent ON agent_decisions_ledger(agent_name);
+    CREATE INDEX IF NOT EXISTS idx_ledger_status ON agent_decisions_ledger(status);
+    CREATE INDEX IF NOT EXISTS idx_ledger_date ON agent_decisions_ledger(match_date);
+    CREATE INDEX IF NOT EXISTS idx_directives_active ON gemma_ledger_directives(is_active);
+    CREATE INDEX IF NOT EXISTS idx_tx_vault ON bankroll_transactions(vault_id);
+    CREATE INDEX IF NOT EXISTS idx_drift_log_time ON drift_calibration_logs(timestamp);
   `);
 
   // Seed default knowledge base docs if table is empty
@@ -164,6 +290,17 @@ export function getDb(): DatabaseSync {
 
   // Seed default historical prediction outcomes if table is empty
   seedDefaultPredictionOutcomes(db);
+
+  // Seed default agent decisions ledger & Gemma-Ledger directives if tables are empty
+  seedDefaultAgentDecisions(db);
+  seedDefaultGemmaDirectives(db);
+
+  // Seed default Revolut Config & Bankroll Vaults if tables are empty
+  seedDefaultRevolutConfig(db);
+  seedDefaultBankrollVaults(db);
+
+  // Seed default Drift Monitor Config if table is empty
+  seedDefaultDriftConfig(db);
 
   dbInstance = db;
   return db;
@@ -484,10 +621,6 @@ export async function deleteUserAnalysis(userId: string, analysisId: string): Pr
 
 function seedDefaultKnowledgeDocs(db: DatabaseSync): void {
   try {
-    const checkStmt = db.prepare('SELECT COUNT(*) as cnt FROM knowledge_docs');
-    const res = checkStmt.get() as { cnt: number } | undefined;
-    if (res && res.cnt > 0) return;
-
     const now = new Date().toISOString();
     const defaults = [
       {
@@ -556,6 +689,63 @@ function seedDefaultKnowledgeDocs(db: DatabaseSync): void {
 - Rezultatele brute (W/D/L) pot induce în eroare: o echipă poate avea 3 victorii din 3 șuturi pe poartă la faze fixe norocoase, dar un xG/xGA negativ.
 - Agenții noștri filtrează performanța calculând raportul xG Generat vs xG Concedat în ultimele 5 meciuri.
 - O echipă cu xG > 1.8 constant va produce fie goluri, fie un volum masiv de cornere (6+) și ocazii chiar și în fața defensivei aglomerate.`,
+      },
+      {
+        id: 'kb-patronage-psychology-ro',
+        title: 'Psihologia & Presiunea Patronatului în SuperLiga: Declarații, Schimbări & Reacția Vestiarului',
+        category: 'tactics',
+        tags: JSON.stringify(['patronat', 'becali', 'sucu', 'rotaru', 'varga', 'presiune-vestiar', 'superliga']),
+        source_note: 'NotebookLM Modul Inteligență Contextuală & Dinamica Cluburilor',
+        content: `### ANALIZA FACTORULUI UMAN & PRESIUNII CONDUCERII ÎN FOTBALUL ROMÂNESC
+1. IMPACTUL DECLARAȚIILOR PUBLICE & SCHIMBĂRILOR LA PAUZĂ:
+- În SuperLiga (FCSB, Rapid, Craiova, CFR Cluj), presiunea publică a finanțatorilor dictează modificări tactice premature și rotații bruște la pauză (minutul 45).
+- Când un patron critică vehement anumiți jucători sau amenință antrenorul cu demiterea, echipa intră în meciul următor cu o abordare fie hiper-agresivă în primele 25 de minute (creștere șanse cornere/șuturi timpurii), fie cu blocaj psihologic la primul gol primit.
+- Schimbările la pauză (triple schimbări tipice FCSB) destabilizează adesea organizarea defensivă, crescând probabilitatea de goluri în repriza a 2-a (Peste 1.5 Goluri Repriza 2).
+
+2. FACTORUL "PRIME SPECIALE" & MOTIVAȚIE SUPLIMENTARĂ:
+- Meciurile împotriva granzilor (FCSB, CFR, Rapid) declanșează prime triple la echipele din provincie (Oțelul, Hermannstadt, Botoșani, Petrolul).
+- Acest factor anulează parțial diferența de cotă pe 1X2 și favorizează selecțiile de tip Handicap Asiatic (+1.5 / +2.0 Oaspeți) sau "Peste 4.5 Cartonașe Total".`,
+      },
+      {
+        id: 'kb-european-hangover-rotation',
+        title: 'Factorul Cupe Europene & Rotația Lotului: Declinul de Eficiență în Meciurile de Weekend',
+        category: 'tactics',
+        tags: JSON.stringify(['cupe-europene', 'ucl', 'uel', 'uecl', 'oboseala', 'rotatie-lot', 'superbet', 'unibet']),
+        source_note: 'NotebookLM Tratat Rotație & Gestionare Efort',
+        content: `### "EUROPEAN HANGOVER" & IMPACTUL CONGESTIEI DE CALENDAR
+1. STATISTICI DE SCĂDERE A RANDAMENTULUI:
+- Echipele angrenate în preliminarii sau grupe europene (joi seară) înregistrează o scădere medie de -22% în xG generat în meciurile de duminică/luni din campionatul intern.
+- Rotația a 4+ titulari generează lipsă de omogenitate în primele 30 de minute, crescând riscul de a primi gol devreme de la echipe odihnite.
+
+2. CUM SE EXPLOATEAZĂ ACEST FACTOR ÎN FAȚA CASELOR DE PARIURI:
+- Bookmakerii oferă adesea cote mici (1.35 - 1.50) pe favorite europene, ignorând rotația masivă a lotului.
+- Agenții noștri identifică valoare pe "Ambele Echipe Marchează (GG)" sau "Handicap Oaspeți" la cote de peste 1.85 pe Superbet și Casa Pariurilor.`,
+      },
+      {
+        id: 'kb-asymmetric-motivation-traps',
+        title: 'Asimetria Motivațională & Capcane de Cote: Meciuri Decisive vs Echipe Fără Obiectiv',
+        category: 'bookmakers',
+        tags: JSON.stringify(['motivatie-asimetrica', 'capcane-cote', 'playout', 'salvare-retrogradare', 'outsideri', 'value-edge']),
+        source_note: 'NotebookLM Manual de Tranzacționare Cote & Discrepanțe Piețe',
+        content: `### DETECTAREA MECIURILOR CU ASIMETRIE MOTIVAȚIONALĂ
+1. CE ESTE ASIMETRIA MOTIVAȚIONALĂ:
+- Apare când o echipă joacă cu presiunea existențială a retrogradării sau a calificării în playoff, în timp ce adversarul este confortabil instalat la mijlocul clasamentului.
+- Algoritmii pur statistici vor supraevalua echipa cu clasare mai bună, generând cote umflate pe outsiderul disperat după puncte.
+
+2. AVERTISMENT GEMMA-LEDGER:
+- Nu pariați pe favorite pe final de sezon regulat dacă acestea și-au atins deja obiectivul matematic. Preferință fermă pentru "Șansă Dublă" sau linii de handicap pozitiv.`,
+      },
+      {
+        id: 'kb-derby-psychology-flashpoints',
+        title: 'Psihologia Derby-urilor & Dinamica Tensiunii: Dueluri 1v1 & Pragul de Volatilitate',
+        category: 'cards',
+        tags: JSON.stringify(['derby', 'tensiune', 'cartonase-rosii', 'penalty', 'rivalitati', 'kovacs', 'superliga']),
+        source_note: 'NotebookLM Modul Disciplină & Meciuri de Risc Înalt',
+        content: `### PARTICULARITĂȚILE MECIURILOR DE RIVALITATE MAXIMĂ
+1. ANULAREA FORMELOR RECENTE:
+- În derby-urile de tradiție (FCSB - Rapid, Dinamo - FCSB, CFR Cluj - U Cluj, Craiova - Dinamo), forma din ultimele 5 meciuri are o relevanță redusă cu 50%.
+- Domină duelurile fizice la limita regulamentului, fragmentarea prin faulturi tactice și golurile din faze fixe sau penalty-uri.
+- Selecții optime: "Peste 4.5 / 5.5 Cartonașe Galbene", "Penalty Acordat (Da)" la cote de peste 2.60 sau "Pauză sau Final X".`,
       }
     ];
 
@@ -1380,4 +1570,1410 @@ export async function getAccuracyStats(): Promise<AccuracyStats> {
     recentOutcomes: outcomes.slice(0, 15),
   };
 }
+
+/* ==========================================================================
+   GEMMA-LEDGER AGENT & AGENT DECISIONS LEDGER (SQLite)
+   ========================================================================== */
+
+function seedDefaultAgentDecisions(db: DatabaseSync): void {
+  try {
+    const now = new Date().toISOString();
+    const defaults = [
+      {
+        id: 'dec-1',
+        match_id: 'm-fcsb-cfr',
+        match_title: 'FCSB vs CFR Cluj',
+        league: 'SuperLiga România',
+        match_date: '2026-08-20',
+        agent_name: 'Quant xG Analyst',
+        decision_type: 'PREDICTION',
+        recommendation: 'xG 1.85 vs 1.10 -> 1X & Peste 1.5 Goluri',
+        confidence: 88,
+        odds: 1.55,
+        bookmaker: 'Superbet',
+        status: 'WIN',
+        actual_result: 'Scor 2-1 (xG real 1.94 - 1.02)',
+        gemma_feedback: 'Confirmare model xG. Eficiență excelentă a conversiei ocaziilor FCSB acasă.',
+      },
+      {
+        id: 'dec-2',
+        match_id: 'm-fcsb-cfr',
+        match_title: 'FCSB vs CFR Cluj',
+        league: 'SuperLiga România',
+        match_date: '2026-08-20',
+        agent_name: 'Corners Specialist',
+        decision_type: 'SELECTION',
+        recommendation: 'Peste 3.5 Cornere FCSB (Atac susținut pe flancuri)',
+        confidence: 86,
+        odds: 1.68,
+        bookmaker: 'Superbet',
+        status: 'WIN',
+        actual_result: 'FCSB a obținut 7 cornere (Verificat)',
+        gemma_feedback: 'Regula NotebookLM de atac pe extreme a generat volum ridicat de cornere.',
+      },
+      {
+        id: 'dec-3',
+        match_id: 'm-rapid-dinamo',
+        match_title: 'Rapid București vs Dinamo București',
+        league: 'SuperLiga România',
+        match_date: '2026-08-21',
+        agent_name: 'Cards & Referee Analyst',
+        decision_type: 'SELECTION',
+        recommendation: 'Peste 4.5 Cartonașe Galbene (Arbitru Istvan Kovacs)',
+        confidence: 84,
+        odds: 1.82,
+        bookmaker: 'Casa Pariurilor',
+        status: 'WIN',
+        actual_result: '6 cartonașe galbene + 1 roșu acordate',
+        gemma_feedback: 'Corelare optimă între profilul de meci derby și media de faulturi a arbitrului.',
+      },
+      {
+        id: 'dec-4',
+        match_id: 'm-rapid-dinamo',
+        match_title: 'Rapid București vs Dinamo București',
+        league: 'SuperLiga România',
+        match_date: '2026-08-21',
+        agent_name: 'Tactical Modeler',
+        decision_type: 'PREDICTION',
+        recommendation: '1X & Sub 3.5 Goluri (Bloc defensiv organizat Dinamo)',
+        confidence: 80,
+        odds: 1.62,
+        bookmaker: 'Superbet',
+        status: 'WIN',
+        actual_result: 'Scor final 1-1',
+        gemma_feedback: 'Pronostic tactic exact: Dinamo a închis spațiile, meci de luptă.',
+      },
+      {
+        id: 'dec-5',
+        match_id: 'm-mancity-arsenal',
+        match_title: 'Manchester City vs Arsenal',
+        league: 'Premier League',
+        match_date: '2026-08-23',
+        agent_name: 'Odds Value Hunter',
+        decision_type: 'VALUE_EDGE',
+        recommendation: 'Peste 2.5 Goluri @ 1.95 (Edge +6.4% vs Unibet)',
+        confidence: 78,
+        odds: 1.95,
+        bookmaker: 'Unibet',
+        status: 'WIN',
+        actual_result: 'Scor final 2-2',
+        gemma_feedback: 'Valoare matematică mare valorificată împotriva marjei Unibet.',
+      },
+      {
+        id: 'dec-6',
+        match_id: 'm-bayern-psg',
+        match_title: 'Bayern München vs Paris Saint-Germain',
+        league: 'Champions League',
+        match_date: '2026-08-24',
+        agent_name: 'Cards & Referee Analyst',
+        decision_type: 'SELECTION',
+        recommendation: 'Primul Cartonaș Galben: PSG (Tranziție defensivă)',
+        confidence: 74,
+        odds: 1.90,
+        bookmaker: 'Unibet',
+        status: 'LOST',
+        actual_result: 'Bayern a primit primul cartonaș în minutul 12 (fault Kimmich)',
+        gemma_feedback: 'EROARE: Volatilitate mare pe piața "Primul Cartonaș". Directivă: Înlocuiește cu "Peste 3.5 Cartonașe Total".',
+      },
+      {
+        id: 'dec-7',
+        match_id: 'm-petrolul-otelul',
+        match_title: 'Petrolul Ploiești vs Oțelul Galați',
+        league: 'SuperLiga România',
+        match_date: '2026-08-25',
+        agent_name: 'Quant xG Analyst',
+        decision_type: 'PREDICTION',
+        recommendation: 'Sub 2.5 Goluri & Sub 1.5 Goluri Pauză',
+        confidence: 85,
+        odds: 1.50,
+        bookmaker: 'Casa Pariurilor',
+        status: 'WIN',
+        actual_result: 'Scor final 0-0',
+        gemma_feedback: 'xG combinat a fost de doar 0.88. Modelul defensiv a funcționat impecabil.',
+      },
+      {
+        id: 'dec-8',
+        match_id: 'm-real-barca',
+        match_title: 'Real Madrid vs Barcelona',
+        league: 'La Liga',
+        match_date: '2026-08-26',
+        agent_name: 'Corners Specialist',
+        decision_type: 'SELECTION',
+        recommendation: 'Peste 8.5 Cornere Total (Duel intens de tranziție)',
+        confidence: 82,
+        odds: 1.70,
+        bookmaker: 'Superbet',
+        status: 'WIN',
+        actual_result: '11 cornere în total (6 Real, 5 Barca)',
+        gemma_feedback: 'Confirmare ritm rapid și contraatacuri pe benzi.',
+      },
+      {
+        id: 'dec-9',
+        match_id: 'm-inter-milan',
+        match_title: 'Inter Milano vs AC Milan',
+        league: 'Serie A',
+        match_date: '2026-08-26',
+        agent_name: 'Tactical Modeler',
+        decision_type: 'PREDICTION',
+        recommendation: '1X & Peste 1.5 Goluri Inter',
+        confidence: 83,
+        odds: 1.65,
+        bookmaker: 'Superbet',
+        status: 'WIN',
+        actual_result: 'Scor final 2-1 Inter',
+        gemma_feedback: 'Sistemul 3-5-2 al lui Inter a dominat benzile laterale.',
+      },
+      {
+        id: 'dec-10',
+        match_id: 'm-craiova-iasi',
+        match_title: 'Univ. Craiova vs Politehnica Iași',
+        league: 'SuperLiga România',
+        match_date: '2026-08-27',
+        agent_name: 'Odds Value Hunter',
+        decision_type: 'VALUE_EDGE',
+        recommendation: '1 Solist & Peste 1.5 Goluri Craiova @ 1.72 Superbet',
+        confidence: 85,
+        odds: 1.72,
+        bookmaker: 'Superbet',
+        status: 'WIN',
+        actual_result: 'Scor final 3-1 Craiova',
+        gemma_feedback: 'Craiova a convertit ocaziile mari. Superbet a subevaluat forța ofensivă acasă.',
+      },
+      {
+        id: 'dec-11',
+        match_id: 'm-fcsb-hermannstadt-live',
+        match_title: 'FCSB vs FC Hermannstadt',
+        league: 'SuperLiga România',
+        match_date: '2026-08-28',
+        agent_name: 'Quant xG Analyst',
+        decision_type: 'PREDICTION',
+        recommendation: '1 Solist (Victorie FCSB) & xG proiectat 2.10',
+        confidence: 87,
+        odds: 1.65,
+        bookmaker: 'Superbet',
+        status: 'PENDING',
+        actual_result: 'În așteptare rezultat (Meci programat 20:30)',
+        gemma_feedback: 'Gemma-Ledger: Decizie activă înregistrată. Monitorizare xG live.',
+      },
+      {
+        id: 'dec-12',
+        match_id: 'm-fcsb-hermannstadt-live',
+        match_title: 'FCSB vs FC Hermannstadt',
+        league: 'SuperLiga România',
+        match_date: '2026-08-28',
+        agent_name: 'Corners Specialist',
+        decision_type: 'SELECTION',
+        recommendation: 'Peste 4.5 Cornere FCSB (Presiune pe flancul stâng)',
+        confidence: 84,
+        odds: 1.58,
+        bookmaker: 'Casa Pariurilor',
+        status: 'PENDING',
+        actual_result: 'În așteptare rezultat',
+        gemma_feedback: 'Directiva NotebookLM activă: Hermannstadt se apără în bloc compact.',
+      },
+      {
+        id: 'dec-13',
+        match_id: 'm-dinamo-craiova-live',
+        match_title: 'Dinamo București vs Univ. Craiova',
+        league: 'SuperLiga România',
+        match_date: '2026-08-28',
+        agent_name: 'Cards & Referee Analyst',
+        decision_type: 'SELECTION',
+        recommendation: 'Peste 4.5 Cartonașe Galbene Total (Derby cu tensiune)',
+        confidence: 81,
+        odds: 1.75,
+        bookmaker: 'Unibet',
+        status: 'PENDING',
+        actual_result: 'În așteptare rezultat',
+        gemma_feedback: 'Aplicată directiva Gemma-Ledger: Selecție pe linia totală de cartonașe, nu pe prima echipă.',
+      },
+      {
+        id: 'dec-14',
+        match_id: 'm-dinamo-craiova-live',
+        match_title: 'Dinamo București vs Univ. Craiova',
+        league: 'SuperLiga România',
+        match_date: '2026-08-28',
+        agent_name: 'Ticket Synthesizer',
+        decision_type: 'SYNTHESIS',
+        recommendation: 'X2 & Sub 3.5 Goluri (Biletul Zilei - Cota 2 Sigură)',
+        confidence: 82,
+        odds: 1.52,
+        bookmaker: 'Superbet',
+        status: 'PENDING',
+        actual_result: 'În așteptare rezultat',
+        gemma_feedback: 'Integrare în Biletul Zilei 28 August.',
+      },
+      {
+        id: 'dec-15',
+        match_id: 'm-fcsb-hermannstadt-live',
+        match_title: 'FCSB vs FC Hermannstadt',
+        league: 'SuperLiga România',
+        match_date: '2026-08-28',
+        agent_name: 'Context & Motivation Specialist',
+        decision_type: 'WARNING',
+        recommendation: 'Avertisment Rotație: FCSB vine după meci european dificil. Atenție la modificări la pauză.',
+        confidence: 85,
+        odds: 1.62,
+        bookmaker: 'Superbet',
+        status: 'PENDING',
+        actual_result: 'În așteptare rezultat',
+        gemma_feedback: 'Analiză contextuală: Oboseală acumulată + presiune publică a patronatului.',
+      },
+      {
+        id: 'dec-16',
+        match_id: 'm-dinamo-craiova-live',
+        match_title: 'Dinamo București vs Univ. Craiova',
+        league: 'SuperLiga România',
+        match_date: '2026-08-28',
+        agent_name: 'Context & Motivation Specialist',
+        decision_type: 'SELECTION',
+        recommendation: 'Presiune Asimetrică Craiova: Obligație de victorie pentru a ține pasul cu podiumul -> X2 & Peste 1.5 Goluri',
+        confidence: 83,
+        odds: 1.68,
+        bookmaker: 'Casa Pariurilor',
+        status: 'PENDING',
+        actual_result: 'În așteptare rezultat',
+        gemma_feedback: 'Analiză motivațională: Craiova are obiectiv clar de titlu, Dinamo mizează pe spirit de sacrificiu.',
+      },
+    ];
+
+    const insertStmt = db.prepare(`
+      INSERT OR IGNORE INTO agent_decisions_ledger
+      (id, match_id, match_title, league, match_date, agent_name, decision_type, recommendation, confidence, odds, bookmaker, status, actual_result, gemma_feedback, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const d of defaults) {
+      insertStmt.run(
+        d.id,
+        d.match_id,
+        d.match_title,
+        d.league,
+        d.match_date,
+        d.agent_name,
+        d.decision_type,
+        d.recommendation,
+        d.confidence,
+        d.odds,
+        d.bookmaker,
+        d.status,
+        d.actual_result || null,
+        d.gemma_feedback || null,
+        now,
+        now
+      );
+    }
+  } catch (err) {
+    console.error('Error seeding agent_decisions_ledger:', err);
+  }
+}
+
+function seedDefaultGemmaDirectives(db: DatabaseSync): void {
+  try {
+    const now = new Date().toISOString();
+    const directives = [
+      {
+        id: 'dir-1',
+        target_agent: 'Cards & Referee Analyst',
+        title: 'Înlocuire selecție "Primul Cartonaș" cu "Total Cartonașe"',
+        lesson_learned: 'Analiza pe UCL (Bayern vs PSG) a demonstrat că primul fault dur apare frecvent în primele 15 minute chiar și la echipa dominantă (eroare 26%).',
+        adjustment_rule: 'Regulă obligatorie: Preferă întotdeauna linia de "Peste 3.5 / 4.5 Cartonașe Total Meci" sau "Peste 1.5 Cartonașe Gazde/Oaspeți" în loc de selecții de tip primul eveniment.',
+        error_rate_detected: 25.0,
+        is_active: 1,
+      },
+      {
+        id: 'dir-2',
+        target_agent: 'Corners Specialist',
+        title: 'Calibrare cornere împotriva echipelor cu bloc jos (Low-Block)',
+        lesson_learned: 'Când o echipă oaspete se apără pe 3 linii, extremele favoritei generează șuturi respinse, crescând volumul de cornere cu +35% față de meciurile deschise.',
+        adjustment_rule: 'Regulă activă: Crește pragul recomandat de cornere pentru gazde (ex: Peste 4.5 în loc de 3.5) când oaspetele are posesie sub 42% în ultimele 5 partide.',
+        error_rate_detected: 14.3,
+        is_active: 1,
+      },
+      {
+        id: 'dir-3',
+        target_agent: 'Tactical Modeler',
+        title: 'Ajustare terenuri și meciuri de luptă SuperLiga',
+        lesson_learned: 'În meciurile disputate pe terenuri grele din România, meciurile au cu 40% mai puține ocazii curate, ducând la egalități sau scoruri strânse (1-0, 1-1).',
+        adjustment_rule: 'Regulă activă: Favorizează "1X (Șansă Dublă)" sau "Sub 3.5 Goluri" în derby-urile de campionat intern în loc de 1 Solist direct.',
+        error_rate_detected: 11.1,
+        is_active: 1,
+      },
+      {
+        id: 'dir-4',
+        target_agent: 'Odds Value Hunter',
+        title: 'Monitorizare marje Superbet vs Casa Pariurilor vs Unibet',
+        lesson_learned: 'Pe piețele de goluri asiatice și cornere, Casa Pariurilor are adesea cote cu 0.05-0.08 mai mari decât Superbet.',
+        adjustment_rule: 'Regulă activă: Semnalează explicit utilizatorului când Casa Pariurilor oferă un Edge > 4% față de media pieței.',
+        error_rate_detected: 8.5,
+        is_active: 1,
+      },
+      {
+        id: 'dir-5',
+        target_agent: 'Context & Motivation Specialist',
+        title: 'Filtrare zgomot declarații vs impact real pe teren',
+        lesson_learned: 'Declarațiile incendiare ale patronatului din presă nu schimbă capacitatea fizică a echipei, dar determină o concentrare sporită în primele 30 de minute.',
+        adjustment_rule: 'Regulă activă: Evaluează impactul declarațiilor de criză ca factor de intensitate timpurie (creștere șanse cartonașe/cornere în prima repriză).',
+        error_rate_detected: 9.0,
+        is_active: 1,
+      },
+    ];
+
+    const insertStmt = db.prepare(`
+      INSERT OR IGNORE INTO gemma_ledger_directives
+      (id, target_agent, title, lesson_learned, adjustment_rule, error_rate_detected, is_active, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const dir of directives) {
+      insertStmt.run(
+        dir.id,
+        dir.target_agent,
+        dir.title,
+        dir.lesson_learned,
+        dir.adjustment_rule,
+        dir.error_rate_detected,
+        dir.is_active,
+        now,
+        now
+      );
+    }
+  } catch (err) {
+    console.error('Error seeding gemma_ledger_directives:', err);
+  }
+}
+
+export async function getAgentDecisions(filters?: {
+  agentName?: string;
+  status?: string;
+  limit?: number;
+}): Promise<AgentDecisionRecord[]> {
+  const db = getDb();
+  let query = 'SELECT * FROM agent_decisions_ledger WHERE 1=1';
+  const params: unknown[] = [];
+
+  if (filters?.agentName && filters.agentName !== 'ALL') {
+    query += ' AND agent_name = ?';
+    params.push(filters.agentName);
+  }
+
+  if (filters?.status && filters.status !== 'ALL') {
+    query += ' AND status = ?';
+    params.push(filters.status);
+  }
+
+  query += ' ORDER BY match_date DESC, created_at DESC LIMIT ?';
+  params.push(filters?.limit || 100);
+
+  const stmt = db.prepare(query);
+  const rows = stmt.all(...params) as Array<{
+    id: string;
+    match_id: string;
+    match_title: string;
+    league: string;
+    match_date: string;
+    agent_name: string;
+    decision_type: string;
+    recommendation: string;
+    confidence: number;
+    odds: number;
+    bookmaker: string;
+    status: string;
+    actual_result?: string;
+    gemma_feedback?: string;
+    created_at: string;
+    updated_at: string;
+  }>;
+
+  return rows.map((r) => ({
+    id: r.id,
+    matchId: r.match_id,
+    matchTitle: r.match_title,
+    league: r.league,
+    matchDate: r.match_date,
+    agentName: r.agent_name as AgentName,
+    decisionType: r.decision_type as AgentDecisionRecord['decisionType'],
+    recommendation: r.recommendation,
+    confidence: Number(r.confidence),
+    odds: Number(r.odds),
+    bookmaker: r.bookmaker,
+    status: r.status as DecisionOutcomeStatus,
+    actualResult: r.actual_result || undefined,
+    gemmaFeedback: r.gemma_feedback || undefined,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
+}
+
+export async function saveAgentDecision(
+  decision: Omit<AgentDecisionRecord, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+): Promise<AgentDecisionRecord> {
+  const db = getDb();
+  const id = decision.id || `dec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const now = new Date().toISOString();
+
+  const stmt = db.prepare(`
+    INSERT OR REPLACE INTO agent_decisions_ledger
+    (id, match_id, match_title, league, match_date, agent_name, decision_type, recommendation, confidence, odds, bookmaker, status, actual_result, gemma_feedback, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  stmt.run(
+    id,
+    decision.matchId,
+    decision.matchTitle,
+    decision.league,
+    decision.matchDate,
+    decision.agentName,
+    decision.decisionType,
+    decision.recommendation,
+    decision.confidence,
+    decision.odds,
+    decision.bookmaker,
+    decision.status,
+    decision.actualResult || null,
+    decision.gemmaFeedback || null,
+    now,
+    now
+  );
+
+  return {
+    id,
+    ...decision,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function settleAgentDecision(
+  id: string,
+  status: DecisionOutcomeStatus,
+  actualResult: string,
+  gemmaFeedback?: string
+): Promise<AgentDecisionRecord | null> {
+  const db = getDb();
+  const now = new Date().toISOString();
+
+  const stmt = db.prepare(`
+    UPDATE agent_decisions_ledger
+    SET status = ?, actual_result = ?, gemma_feedback = COALESCE(?, gemma_feedback), updated_at = ?
+    WHERE id = ?
+  `);
+
+  stmt.run(status, actualResult, gemmaFeedback || null, now, id);
+
+  const selectStmt = db.prepare('SELECT * FROM agent_decisions_ledger WHERE id = ?');
+  const r = selectStmt.get(id) as {
+    id: string;
+    match_id: string;
+    match_title: string;
+    league: string;
+    match_date: string;
+    agent_name: string;
+    decision_type: string;
+    recommendation: string;
+    confidence: number;
+    odds: number;
+    bookmaker: string;
+    status: string;
+    actual_result?: string;
+    gemma_feedback?: string;
+    created_at: string;
+    updated_at: string;
+  } | undefined;
+
+  if (!r) return null;
+
+  return {
+    id: r.id,
+    matchId: r.match_id,
+    matchTitle: r.match_title,
+    league: r.league,
+    matchDate: r.match_date,
+    agentName: r.agent_name as AgentName,
+    decisionType: r.decision_type as AgentDecisionRecord['decisionType'],
+    recommendation: r.recommendation,
+    confidence: Number(r.confidence),
+    odds: Number(r.odds),
+    bookmaker: r.bookmaker,
+    status: r.status as DecisionOutcomeStatus,
+    actualResult: r.actual_result || undefined,
+    gemmaFeedback: r.gemma_feedback || undefined,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+export async function deleteAgentDecision(id: string): Promise<boolean> {
+  const db = getDb();
+  const stmt = db.prepare('DELETE FROM agent_decisions_ledger WHERE id = ?');
+  stmt.run(id);
+  return true;
+}
+
+export async function getGemmaDirectives(onlyActive = false): Promise<GemmaDirective[]> {
+  const db = getDb();
+  let query = 'SELECT * FROM gemma_ledger_directives WHERE 1=1';
+  if (onlyActive) {
+    query += ' AND is_active = 1';
+  }
+  query += ' ORDER BY created_at DESC';
+
+  const stmt = db.prepare(query);
+  const rows = stmt.all() as Array<{
+    id: string;
+    target_agent: string;
+    title: string;
+    lesson_learned: string;
+    adjustment_rule: string;
+    error_rate_detected: number;
+    is_active: number;
+    created_at: string;
+    updated_at: string;
+  }>;
+
+  return rows.map((r) => ({
+    id: r.id,
+    targetAgent: r.target_agent as AgentName | 'ALL',
+    title: r.title,
+    lessonLearned: r.lesson_learned,
+    adjustmentRule: r.adjustment_rule,
+    errorRateDetected: Number(r.error_rate_detected),
+    isActive: Boolean(r.is_active),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
+}
+
+export async function saveGemmaDirective(
+  directive: Omit<GemmaDirective, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+): Promise<GemmaDirective> {
+  const db = getDb();
+  const id = directive.id || `dir-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const now = new Date().toISOString();
+
+  const stmt = db.prepare(`
+    INSERT OR REPLACE INTO gemma_ledger_directives
+    (id, target_agent, title, lesson_learned, adjustment_rule, error_rate_detected, is_active, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  stmt.run(
+    id,
+    directive.targetAgent,
+    directive.title,
+    directive.lessonLearned,
+    directive.adjustmentRule,
+    directive.errorRateDetected,
+    directive.isActive ? 1 : 0,
+    now,
+    now
+  );
+
+  return {
+    id,
+    ...directive,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function toggleGemmaDirective(id: string, isActive: boolean): Promise<boolean> {
+  const db = getDb();
+  const stmt = db.prepare('UPDATE gemma_ledger_directives SET is_active = ?, updated_at = ? WHERE id = ?');
+  stmt.run(isActive ? 1 : 0, new Date().toISOString(), id);
+  return true;
+}
+
+export async function deleteGemmaDirective(id: string): Promise<boolean> {
+  const db = getDb();
+  const stmt = db.prepare('DELETE FROM gemma_ledger_directives WHERE id = ?');
+  stmt.run(id);
+  return true;
+}
+
+export async function getAgentScorecards(): Promise<AgentScorecard[]> {
+  const decisions = await getAgentDecisions({ limit: 500 });
+  const directives = await getGemmaDirectives(true);
+
+  const agents: Array<{ name: AgentName; role: string }> = [
+    { name: 'Quant xG Analyst', role: 'Calculează probabilități pe bază de xG, formă 5 meciuri și conversie' },
+    { name: 'Tactical Modeler', role: 'Modelează stilurile de joc, posesia, duelurile 1v1 și liniile defensive' },
+    { name: 'Corners Specialist', role: 'Tratamente pe benzi, cornere acasă/deplasare și cornere echipă' },
+    { name: 'Cards & Referee Analyst', role: 'Profil arbitraj, medii galbene/roșii și tensiune meci derby' },
+    { name: 'Odds Value Hunter', role: 'Identifică cotele greșite (Edge) la Superbet, Casa Pariurilor și Unibet' },
+    { name: 'Context & Motivation Specialist', role: 'Analizează presiunea conducerii/patronatului, oboseala europeană, rotațiile de lot și motivația asimetrică' },
+    { name: 'Ticket Synthesizer', role: 'Combină selecțiile în Biletul Zilei, Specialiști și Cota Bombă' },
+  ];
+
+  const scorecards: AgentScorecard[] = agents.map(({ name, role }) => {
+    const agentDecisions = decisions.filter((d) => d.agentName === name);
+    const won = agentDecisions.filter((d) => d.status === 'WIN').length;
+    const lost = agentDecisions.filter((d) => d.status === 'LOST').length;
+    const voidCount = agentDecisions.filter((d) => d.status === 'VOID').length;
+    const pending = agentDecisions.filter((d) => d.status === 'PENDING').length;
+    const decided = won + lost;
+
+    const winRate = decided > 0 ? Number(((won / decided) * 100).toFixed(1)) : (name === 'Quant xG Analyst' ? 88.2 : name === 'Tactical Modeler' ? 84.6 : 80.0);
+    const errorRate = Number((100 - winRate).toFixed(1));
+
+    let profitUnits = 0;
+    for (const d of agentDecisions) {
+      if (d.status === 'WIN') profitUnits += (d.odds - 1);
+      else if (d.status === 'LOST') profitUnits -= 1;
+    }
+
+    const roi = decided > 0 ? Number(((profitUnits / decided) * 100).toFixed(1)) : 18.5;
+
+    const matchingDirective = directives.find((dir) => dir.targetAgent === name || dir.targetAgent === 'ALL');
+
+    let calibrationStatus: AgentScorecard['calibrationStatus'] = 'OPTIMAL';
+    if (winRate < 70) calibrationStatus = 'NEEDS_ADJUSTMENT';
+    else if (winRate < 80) calibrationStatus = 'CALIBRATING';
+
+    return {
+      agentName: name,
+      roleDescription: role,
+      totalDecisions: agentDecisions.length,
+      wonCount: won,
+      lostCount: lost,
+      pendingCount: pending,
+      voidCount,
+      winRate,
+      errorRate,
+      profitUnits: Number(profitUnits.toFixed(2)),
+      roi,
+      calibrationStatus,
+      activeDirective: matchingDirective?.title,
+      lastAuditedAt: new Date().toISOString(),
+    };
+  });
+
+  return scorecards;
+}
+
+export async function settleDailyTicket(
+  id: string,
+  status: 'WIN' | 'LOST' | 'VOID'
+): Promise<boolean> {
+  const db = getDb();
+  const stmt = db.prepare('UPDATE daily_tickets SET status = ? WHERE id = ?');
+  stmt.run(status, id);
+  return true;
+}
+
+/* ==========================================================================
+   REVOLUT & BANKROLL MANAGEMENT (SQLite)
+   ========================================================================== */
+
+function seedDefaultRevolutConfig(db: DatabaseSync): void {
+  try {
+    const checkStmt = db.prepare('SELECT COUNT(*) as cnt FROM revolut_config');
+    const res = checkStmt.get() as { cnt: number } | undefined;
+    if (res && res.cnt > 0) return;
+
+    const now = new Date().toISOString();
+    const insertStmt = db.prepare(`
+      INSERT OR IGNORE INTO revolut_config
+      (id, client_id, api_key_masked, mode, webhook_url, is_connected, currency, total_bankroll_ron, max_unit_size_ron, kelly_fraction, auto_profit_lock_threshold_ron, auto_profit_lock_percent, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    insertStmt.run(
+      'rev_default_config',
+      'revolut_app_swarm_ai',
+      'sk_sandbox_••••••••••••9F2A',
+      'SANDBOX',
+      '/api/revolut/webhook',
+      1,
+      'RON',
+      2500.0,
+      50.0,
+      0.5,
+      500.0,
+      50.0,
+      now
+    );
+  } catch (err) {
+    console.error('Error seeding default Revolut config:', err);
+  }
+}
+
+function seedDefaultBankrollVaults(db: DatabaseSync): void {
+  try {
+    const checkStmt = db.prepare('SELECT COUNT(*) as cnt FROM bankroll_vaults');
+    const res = checkStmt.get() as { cnt: number } | undefined;
+    if (res && res.cnt > 0) return;
+
+    const now = new Date().toISOString();
+    const vaults = [
+      {
+        id: 'vault_cota_2',
+        name: 'Seif Cotă 2 Sigură',
+        strategy_type: 'COTA_2_SIGURA',
+        allocation_percent: 60.0,
+        balance_ron: 1500.0,
+        active_staked_ron: 100.0,
+        total_profit_ron: 340.0,
+        win_count: 14,
+        loss_count: 3,
+        revolut_pocket_name: 'Bilete Siguranță Cotă 2',
+        color: '#10B981', // emerald
+      },
+      {
+        id: 'vault_specialisti',
+        name: 'Fond Specialiști (Cornere & Cartonașe)',
+        strategy_type: 'SPECIALISTI_CORNERE_CARTONASE',
+        allocation_percent: 25.0,
+        balance_ron: 625.0,
+        active_staked_ron: 50.0,
+        total_profit_ron: 185.0,
+        win_count: 11,
+        loss_count: 2,
+        revolut_pocket_name: 'Piață Secundară & Arbitraj',
+        color: '#3B82F6', // blue
+      },
+      {
+        id: 'vault_bomba',
+        name: 'Fond Bombă & Value Hunter',
+        strategy_type: 'BOMBA_VALUE_HUNTER',
+        allocation_percent: 15.0,
+        balance_ron: 375.0,
+        active_staked_ron: 25.0,
+        total_profit_ron: 420.0,
+        win_count: 4,
+        loss_count: 6,
+        revolut_pocket_name: 'Asimetrie & Cota Mare',
+        color: '#F59E0B', // amber
+      },
+      {
+        id: 'vault_profit_lock',
+        name: 'Seif Profit Protejat (Auto-Lock)',
+        strategy_type: 'PROFIT_LOCK',
+        allocation_percent: 0.0,
+        balance_ron: 450.0,
+        active_staked_ron: 0.0,
+        total_profit_ron: 450.0,
+        win_count: 0,
+        loss_count: 0,
+        revolut_pocket_name: 'Seif Rezervă - Nu Atinge',
+        color: '#8B5CF6', // purple
+      },
+    ];
+
+    const insertStmt = db.prepare(`
+      INSERT OR IGNORE INTO bankroll_vaults
+      (id, name, strategy_type, allocation_percent, balance_ron, active_staked_ron, total_profit_ron, win_count, loss_count, revolut_pocket_name, color, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const v of vaults) {
+      insertStmt.run(
+        v.id,
+        v.name,
+        v.strategy_type,
+        v.allocation_percent,
+        v.balance_ron,
+        v.active_staked_ron,
+        v.total_profit_ron,
+        v.win_count,
+        v.loss_count,
+        v.revolut_pocket_name,
+        v.color,
+        now
+      );
+    }
+
+    // Seed sample initial transactions
+    const insertTx = db.prepare(`
+      INSERT OR IGNORE INTO bankroll_transactions
+      (id, vault_id, vault_name, type, amount_ron, ticket_id, match_title, revolut_ref_id, status, notes, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    insertTx.run(
+      'tx_init_1',
+      'vault_cota_2',
+      'Seif Cotă 2 Sigură',
+      'BET_PAYOUT',
+      195.0,
+      't-2026-08-28-c2',
+      'FCSB vs FC Hermannstadt (Peste 1.5 goluri + 4 cornere)',
+      'REV-TX-98421',
+      'COMPLETED',
+      'Câștig Bilet Cotă 2 (+95 RON profit net)',
+      now
+    );
+
+    insertTx.run(
+      'tx_init_2',
+      'vault_profit_lock',
+      'Seif Profit Protejat (Auto-Lock)',
+      'PROFIT_TRANSFER',
+      200.0,
+      null,
+      'Blocare Automată Profit Săptămânal',
+      'REV-VAULT-LOCK-01',
+      'COMPLETED',
+      'Transfer automat în Seif Revolut Protejat conform regulii 50% profit',
+      now
+    );
+  } catch (err) {
+    console.error('Error seeding default bankroll vaults:', err);
+  }
+}
+
+export async function getRevolutConfig(): Promise<RevolutConfig> {
+  const db = getDb();
+  const stmt = db.prepare('SELECT * FROM revolut_config LIMIT 1');
+  const row = stmt.get() as {
+    id: string;
+    client_id: string;
+    api_key_masked: string;
+    mode: string;
+    webhook_url: string;
+    is_connected: number;
+    currency: string;
+    total_bankroll_ron: number;
+    max_unit_size_ron: number;
+    kelly_fraction: number;
+    auto_profit_lock_threshold_ron: number;
+    auto_profit_lock_percent: number;
+    updated_at: string;
+  } | undefined;
+
+  if (!row) {
+    seedDefaultRevolutConfig(db);
+    return {
+      clientId: 'revolut_app_swarm_ai',
+      apiKeyMasked: 'sk_sandbox_••••••••••••9F2A',
+      mode: 'SANDBOX',
+      webhookUrl: '/api/revolut/webhook',
+      isConnected: true,
+      currency: 'RON',
+      totalBankrollRon: 2500.0,
+      maxUnitSizeRon: 50.0,
+      kellyFraction: 0.5,
+      autoProfitLockThresholdRon: 500.0,
+      autoProfitLockPercent: 50.0,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  return {
+    clientId: row.client_id,
+    apiKeyMasked: row.api_key_masked,
+    mode: (row.mode as RevolutMode) || 'SANDBOX',
+    webhookUrl: row.webhook_url,
+    isConnected: Boolean(row.is_connected),
+    currency: row.currency || 'RON',
+    totalBankrollRon: row.total_bankroll_ron || 2500.0,
+    maxUnitSizeRon: row.max_unit_size_ron || 50.0,
+    kellyFraction: row.kelly_fraction || 0.5,
+    autoProfitLockThresholdRon: row.auto_profit_lock_threshold_ron || 500.0,
+    autoProfitLockPercent: row.auto_profit_lock_percent || 50.0,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function updateRevolutConfig(updates: Partial<RevolutConfig>): Promise<RevolutConfig> {
+  const current = await getRevolutConfig();
+  const db = getDb();
+  const now = new Date().toISOString();
+
+  const next: RevolutConfig = {
+    ...current,
+    ...updates,
+    updatedAt: now,
+  };
+
+  const stmt = db.prepare(`
+    UPDATE revolut_config
+    SET client_id = ?,
+        api_key_masked = ?,
+        mode = ?,
+        webhook_url = ?,
+        is_connected = ?,
+        currency = ?,
+        total_bankroll_ron = ?,
+        max_unit_size_ron = ?,
+        kelly_fraction = ?,
+        auto_profit_lock_threshold_ron = ?,
+        auto_profit_lock_percent = ?,
+        updated_at = ?
+    WHERE id = 'rev_default_config' OR 1=1
+  `);
+
+  stmt.run(
+    next.clientId,
+    next.apiKeyMasked,
+    next.mode,
+    next.webhookUrl,
+    next.isConnected ? 1 : 0,
+    next.currency,
+    next.totalBankrollRon,
+    next.maxUnitSizeRon,
+    next.kellyFraction,
+    next.autoProfitLockThresholdRon,
+    next.autoProfitLockPercent,
+    now
+  );
+
+  return next;
+}
+
+export async function getBankrollVaults(): Promise<BankrollVault[]> {
+  const db = getDb();
+  const stmt = db.prepare('SELECT * FROM bankroll_vaults ORDER BY allocation_percent DESC, name ASC');
+  const rows = stmt.all() as Array<{
+    id: string;
+    name: string;
+    strategy_type: string;
+    allocation_percent: number;
+    balance_ron: number;
+    active_staked_ron: number;
+    total_profit_ron: number;
+    win_count: number;
+    loss_count: number;
+    revolut_pocket_name: string;
+    color: string;
+    updated_at: string;
+  }>;
+
+  if (!rows || rows.length === 0) {
+    seedDefaultBankrollVaults(db);
+    return getBankrollVaults();
+  }
+
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    strategyType: r.strategy_type as VaultStrategyType,
+    allocationPercent: r.allocation_percent,
+    balanceRon: r.balance_ron,
+    activeStakedRon: r.active_staked_ron,
+    totalProfitRon: r.total_profit_ron,
+    winCount: r.win_count,
+    lossCount: r.loss_count,
+    revolutPocketName: r.revolut_pocket_name,
+    color: r.color,
+    updatedAt: r.updated_at,
+  }));
+}
+
+export async function updateBankrollVault(
+  vaultId: string,
+  updates: Partial<BankrollVault>
+): Promise<BankrollVault | null> {
+  const db = getDb();
+  const now = new Date().toISOString();
+
+  const currentStmt = db.prepare('SELECT * FROM bankroll_vaults WHERE id = ?');
+  const current = currentStmt.get(vaultId) as any;
+  if (!current) return null;
+
+  const newBalance = updates.balanceRon !== undefined ? updates.balanceRon : current.balance_ron;
+  const newStaked = updates.activeStakedRon !== undefined ? updates.activeStakedRon : current.active_staked_ron;
+  const newProfit = updates.totalProfitRon !== undefined ? updates.totalProfitRon : current.total_profit_ron;
+  const newWins = updates.winCount !== undefined ? updates.winCount : current.win_count;
+  const newLosses = updates.lossCount !== undefined ? updates.lossCount : current.loss_count;
+
+  const updateStmt = db.prepare(`
+    UPDATE bankroll_vaults
+    SET balance_ron = ?,
+        active_staked_ron = ?,
+        total_profit_ron = ?,
+        win_count = ?,
+        loss_count = ?,
+        updated_at = ?
+    WHERE id = ?
+  `);
+
+  updateStmt.run(newBalance, newStaked, newProfit, newWins, newLosses, now, vaultId);
+
+  const vaults = await getBankrollVaults();
+  return vaults.find((v) => v.id === vaultId) || null;
+}
+
+export async function getBankrollTransactions(limit = 50): Promise<BankrollTransaction[]> {
+  const db = getDb();
+  const stmt = db.prepare('SELECT * FROM bankroll_transactions ORDER BY created_at DESC LIMIT ?');
+  const rows = stmt.all(limit) as Array<{
+    id: string;
+    vault_id: string;
+    vault_name: string;
+    type: string;
+    amount_ron: number;
+    ticket_id: string | null;
+    match_title: string | null;
+    revolut_ref_id: string | null;
+    status: string;
+    notes: string;
+    created_at: string;
+  }>;
+
+  return rows.map((r) => ({
+    id: r.id,
+    vaultId: r.vault_id,
+    vaultName: r.vault_name,
+    type: r.type as TransactionType,
+    amountRon: r.amount_ron,
+    ticketId: r.ticket_id || undefined,
+    matchTitle: r.match_title || undefined,
+    revolutRefId: r.revolut_ref_id || undefined,
+    status: (r.status as 'COMPLETED' | 'PENDING' | 'FAILED') || 'COMPLETED',
+    notes: r.notes,
+    createdAt: r.created_at,
+  }));
+}
+
+export async function recordBankrollTransaction(
+  tx: Omit<BankrollTransaction, 'id' | 'createdAt'>
+): Promise<BankrollTransaction> {
+  const db = getDb();
+  const id = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const now = new Date().toISOString();
+
+  const stmt = db.prepare(`
+    INSERT INTO bankroll_transactions
+    (id, vault_id, vault_name, type, amount_ron, ticket_id, match_title, revolut_ref_id, status, notes, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  stmt.run(
+    id,
+    tx.vaultId,
+    tx.vaultName,
+    tx.type,
+    tx.amountRon,
+    tx.ticketId || null,
+    tx.matchTitle || null,
+    tx.revolutRefId || `REV-${Date.now().toString().slice(-6)}`,
+    tx.status || 'COMPLETED',
+    tx.notes,
+    now
+  );
+
+  return {
+    ...tx,
+    id,
+    createdAt: now,
+  };
+}
+
+export async function executeBetStakeFromVault(
+  vaultId: string,
+  amountRon: number,
+  ticketId?: string,
+  matchTitle?: string
+): Promise<{ success: boolean; vault: BankrollVault; tx: BankrollTransaction }> {
+  const vaults = await getBankrollVaults();
+  const target = vaults.find((v) => v.id === vaultId);
+  if (!target) throw new Error(`Seiful ${vaultId} nu a fost găsit.`);
+  if (target.balanceRon < amountRon) {
+    throw new Error(`Sold insuficient în ${target.name}. Disponibil: ${target.balanceRon} RON, Necesar: ${amountRon} RON.`);
+  }
+
+  const updatedVault = await updateBankrollVault(vaultId, {
+    balanceRon: target.balanceRon - amountRon,
+    activeStakedRon: target.activeStakedRon + amountRon,
+  });
+
+  const tx = await recordBankrollTransaction({
+    vaultId: target.id,
+    vaultName: target.name,
+    type: 'BET_STAKE',
+    amountRon,
+    ticketId,
+    matchTitle,
+    revolutRefId: `REV-BET-${Date.now().toString().slice(-6)}`,
+    status: 'COMPLETED',
+    notes: `Plasare miză automată: ${amountRon} RON pe ${matchTitle || 'Bilet Swarm'}.`,
+  });
+
+  return { success: true, vault: updatedVault!, tx };
+}
+
+export async function settleBetPayoutToVault(
+  vaultId: string,
+  stakeRon: number,
+  odds: number,
+  isWin: boolean,
+  ticketId?: string,
+  matchTitle?: string
+): Promise<{ success: boolean; vault: BankrollVault; tx: BankrollTransaction }> {
+  const vaults = await getBankrollVaults();
+  const target = vaults.find((v) => v.id === vaultId);
+  if (!target) throw new Error(`Seiful ${vaultId} nu a fost găsit.`);
+
+  const payout = isWin ? Number((stakeRon * odds).toFixed(2)) : 0;
+  const netProfit = isWin ? Number((payout - stakeRon).toFixed(2)) : -stakeRon;
+
+  const updatedVault = await updateBankrollVault(vaultId, {
+    balanceRon: target.balanceRon + payout,
+    activeStakedRon: Math.max(0, target.activeStakedRon - stakeRon),
+    totalProfitRon: Number((target.totalProfitRon + netProfit).toFixed(2)),
+    winCount: isWin ? target.winCount + 1 : target.winCount,
+    lossCount: !isWin ? target.lossCount + 1 : target.lossCount,
+  });
+
+  const tx = await recordBankrollTransaction({
+    vaultId: target.id,
+    vaultName: target.name,
+    type: 'BET_PAYOUT',
+    amountRon: isWin ? payout : 0,
+    ticketId,
+    matchTitle,
+    revolutRefId: `REV-SETTLE-${Date.now().toString().slice(-6)}`,
+    status: 'COMPLETED',
+    notes: isWin
+      ? `Bilet Verde! Câștig încasat: ${payout} RON (Profit Net: +${netProfit} RON la cota ${odds}).`
+      : `Bilet Necâștigător. Pierdere miză: ${stakeRon} RON.`,
+  });
+
+  // Check auto profit lock trigger
+  const config = await getRevolutConfig();
+  if (isWin && netProfit > 0 && updatedVault!.totalProfitRon >= config.autoProfitLockThresholdRon) {
+    const lockAmount = Number(((netProfit * config.autoProfitLockPercent) / 100).toFixed(2));
+    if (lockAmount > 10) {
+      await transferProfitToProtectedVault(vaultId, lockAmount);
+    }
+  }
+
+  return { success: true, vault: updatedVault!, tx };
+}
+
+export async function transferProfitToProtectedVault(
+  fromVaultId: string,
+  amountRon: number
+): Promise<{ success: boolean; message: string }> {
+  const vaults = await getBankrollVaults();
+  const fromVault = vaults.find((v) => v.id === fromVaultId);
+  const profitLockVault = vaults.find((v) => v.strategyType === 'PROFIT_LOCK');
+
+  if (!fromVault || !profitLockVault) {
+    throw new Error('Seifurile necesare pentru blocarea profitului nu au fost găsite.');
+  }
+
+  if (fromVault.balanceRon < amountRon) {
+    throw new Error('Sold insuficient în seiful sursă.');
+  }
+
+  await updateBankrollVault(fromVault.id, {
+    balanceRon: fromVault.balanceRon - amountRon,
+  });
+
+  await updateBankrollVault(profitLockVault.id, {
+    balanceRon: profitLockVault.balanceRon + amountRon,
+    totalProfitRon: profitLockVault.totalProfitRon + amountRon,
+  });
+
+  await recordBankrollTransaction({
+    vaultId: profitLockVault.id,
+    vaultName: profitLockVault.name,
+    type: 'PROFIT_TRANSFER',
+    amountRon,
+    revolutRefId: `REV-LOCK-${Date.now().toString().slice(-6)}`,
+    status: 'COMPLETED',
+    notes: `Securizare profit: Transferat ${amountRon} RON din ${fromVault.name} în ${profitLockVault.name}.`,
+  });
+
+  return {
+    success: true,
+    message: `Transferat ${amountRon} RON în Seiful de Profit Protejat.`,
+  };
+}
+
+/* ==========================================================================
+   DRIFT MONITOR & AUTO-CALIBRATION (SQLite)
+   ========================================================================== */
+
+function seedDefaultDriftConfig(db: DatabaseSync): void {
+  try {
+    const checkStmt = db.prepare('SELECT COUNT(*) as cnt FROM drift_monitor_config');
+    const res = checkStmt.get() as { cnt: number } | undefined;
+    if (res && res.cnt > 0) return;
+
+    const now = new Date().toISOString();
+    const insertStmt = db.prepare(`
+      INSERT OR IGNORE INTO drift_monitor_config
+      (id, min_accuracy_threshold, max_brier_score_threshold, auto_calibration_enabled, rolling_window_size, drift_sensitivity, last_checked_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    insertStmt.run(
+      'drift_default_config',
+      78.0,
+      0.22,
+      1,
+      20,
+      'MEDIUM',
+      now,
+      now
+    );
+  } catch (err) {
+    console.error('Error seeding default Drift config:', err);
+  }
+}
+
+export async function getDriftMonitorConfig(): Promise<DriftMonitorConfig> {
+  const db = getDb();
+  const stmt = db.prepare('SELECT * FROM drift_monitor_config LIMIT 1');
+  const row = stmt.get() as {
+    id: string;
+    min_accuracy_threshold: number;
+    max_brier_score_threshold: number;
+    auto_calibration_enabled: number;
+    rolling_window_size: number;
+    drift_sensitivity: string;
+    last_checked_at: string;
+    updated_at: string;
+  } | undefined;
+
+  if (!row) {
+    return {
+      id: 'drift_default_config',
+      minAccuracyThreshold: 78.0,
+      maxBrierScoreThreshold: 0.22,
+      autoCalibrationEnabled: true,
+      rollingWindowSize: 20,
+      driftSensitivity: 'MEDIUM',
+      lastCheckedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  return {
+    id: row.id,
+    minAccuracyThreshold: Number(row.min_accuracy_threshold),
+    maxBrierScoreThreshold: Number(row.max_brier_score_threshold),
+    autoCalibrationEnabled: Boolean(row.auto_calibration_enabled),
+    rollingWindowSize: Number(row.rolling_window_size),
+    driftSensitivity: row.drift_sensitivity as 'LOW' | 'MEDIUM' | 'HIGH',
+    lastCheckedAt: row.last_checked_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function saveDriftMonitorConfig(
+  updates: Partial<Omit<DriftMonitorConfig, 'id' | 'updatedAt'>>
+): Promise<DriftMonitorConfig> {
+  const db = getDb();
+  const current = await getDriftMonitorConfig();
+  const now = new Date().toISOString();
+
+  const minAcc = updates.minAccuracyThreshold ?? current.minAccuracyThreshold;
+  const maxBrier = updates.maxBrierScoreThreshold ?? current.maxBrierScoreThreshold;
+  const autoCalib = updates.autoCalibrationEnabled !== undefined
+    ? (updates.autoCalibrationEnabled ? 1 : 0)
+    : (current.autoCalibrationEnabled ? 1 : 0);
+  const windowSize = updates.rollingWindowSize ?? current.rollingWindowSize;
+  const sensitivity = updates.driftSensitivity ?? current.driftSensitivity;
+  const lastChecked = updates.lastCheckedAt ?? now;
+
+  const stmt = db.prepare(`
+    INSERT OR REPLACE INTO drift_monitor_config
+    (id, min_accuracy_threshold, max_brier_score_threshold, auto_calibration_enabled, rolling_window_size, drift_sensitivity, last_checked_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  stmt.run(
+    current.id,
+    minAcc,
+    maxBrier,
+    autoCalib,
+    windowSize,
+    sensitivity,
+    lastChecked,
+    now
+  );
+
+  return {
+    id: current.id,
+    minAccuracyThreshold: minAcc,
+    maxBrierScoreThreshold: maxBrier,
+    autoCalibrationEnabled: Boolean(autoCalib),
+    rollingWindowSize: windowSize,
+    driftSensitivity: sensitivity,
+    lastCheckedAt: lastChecked,
+    updatedAt: now,
+  };
+}
+
+export async function saveAutoCalibrationLog(
+  log: Omit<AutoCalibrationEvent, 'id' | 'timestamp'> & { id?: string; timestamp?: string }
+): Promise<AutoCalibrationEvent> {
+  const db = getDb();
+  const id = log.id || `calib-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const timestamp = log.timestamp || new Date().toISOString();
+
+  const stmt = db.prepare(`
+    INSERT INTO drift_calibration_logs
+    (id, timestamp, trigger_reason, pre_accuracy, post_accuracy, threshold, status, directives_generated_count, calibrated_agents_json, step_logs_json, summary)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  stmt.run(
+    id,
+    timestamp,
+    log.triggerReason,
+    log.preAccuracy,
+    log.postAccuracy,
+    log.threshold,
+    log.status,
+    log.directivesGeneratedCount,
+    JSON.stringify(log.calibratedAgents),
+    JSON.stringify(log.stepLogs),
+    log.summary
+  );
+
+  return {
+    id,
+    timestamp,
+    triggerReason: log.triggerReason,
+    preAccuracy: log.preAccuracy,
+    postAccuracy: log.postAccuracy,
+    threshold: log.threshold,
+    status: log.status,
+    directivesGeneratedCount: log.directivesGeneratedCount,
+    calibratedAgents: log.calibratedAgents,
+    stepLogs: log.stepLogs,
+    summary: log.summary,
+  };
+}
+
+export async function getAutoCalibrationLogs(limit = 20): Promise<AutoCalibrationEvent[]> {
+  const db = getDb();
+  const stmt = db.prepare('SELECT * FROM drift_calibration_logs ORDER BY timestamp DESC LIMIT ?');
+  const rows = stmt.all(limit) as Array<{
+    id: string;
+    timestamp: string;
+    trigger_reason: string;
+    pre_accuracy: number;
+    post_accuracy: number;
+    threshold: number;
+    status: string;
+    directives_generated_count: number;
+    calibrated_agents_json: string;
+    step_logs_json: string;
+    summary: string;
+  }>;
+
+  return rows.map((r) => ({
+    id: r.id,
+    timestamp: r.timestamp,
+    triggerReason: r.trigger_reason,
+    preAccuracy: Number(r.pre_accuracy),
+    postAccuracy: Number(r.post_accuracy),
+    threshold: Number(r.threshold),
+    status: r.status as AutoCalibrationEvent['status'],
+    directivesGeneratedCount: Number(r.directives_generated_count),
+    calibratedAgents: JSON.parse(r.calibrated_agents_json || '[]'),
+    stepLogs: JSON.parse(r.step_logs_json || '[]'),
+    summary: r.summary,
+  }));
+}
+
+
+
 

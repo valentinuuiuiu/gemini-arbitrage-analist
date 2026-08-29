@@ -125,6 +125,11 @@ export interface PresetMatch {
   data: AnalyzeRequest;
 }
 
+export function getDynamicPresetDate(daysAhead: number, timeStr = '20:30'): string {
+  const d = new Date(Date.now() + daysAhead * 86400000);
+  return `${d.toISOString().slice(0, 10)} ${timeStr}`;
+}
+
 export const PRESET_MATCHES: PresetMatch[] = [
   {
     label: 'FCSB vs CFR Cluj',
@@ -133,8 +138,8 @@ export const PRESET_MATCHES: PresetMatch[] = [
       liga: 'SuperLiga România',
       home: 'FCSB',
       away: 'CFR Cluj',
-      date: '2026-08-30 20:30',
-      note: 'Meci decisiv pentru primul loc în play-off. FCSB joacă pe Arena Națională cu peste 30.000 fani.',
+      date: getDynamicPresetDate(0, '20:30'),
+      note: 'Meci decisiv pentru primul loc. FCSB joacă pe Arena Națională cu peste 30.000 fani.',
       stats: {
         homeForm: 'W-W-D-W-W',
         awayForm: 'D-W-W-L-D',
@@ -158,7 +163,7 @@ export const PRESET_MATCHES: PresetMatch[] = [
       liga: 'SuperLiga România',
       home: 'Rapid București',
       away: 'Dinamo București',
-      date: '2026-08-31 21:00',
+      date: getDynamicPresetDate(1, '21:00'),
       note: 'Derby cu mare încărcătură emoțională în Giulești. Atmosferă incendiară.',
       stats: {
         homeForm: 'W-D-W-L-W',
@@ -183,7 +188,7 @@ export const PRESET_MATCHES: PresetMatch[] = [
       liga: 'Premier League',
       home: 'Arsenal',
       away: 'Chelsea',
-      date: '2026-09-02 19:30',
+      date: getDynamicPresetDate(2, '19:30'),
       note: 'Arsenal în luptă pentru titlu, Chelsea vine după o serie oscilantă în deplasare.',
       stats: {
         homeForm: 'W-W-W-D-W',
@@ -208,7 +213,7 @@ export const PRESET_MATCHES: PresetMatch[] = [
       liga: 'La Liga',
       home: 'Real Madrid',
       away: 'FC Barcelona',
-      date: '2026-09-06 21:00',
+      date: getDynamicPresetDate(3, '21:00'),
       note: 'Santiago Bernabéu. Duel direct pentru fotoliul de lider.',
       stats: {
         homeForm: 'W-W-W-W-D',

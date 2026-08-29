@@ -127,7 +127,7 @@ export interface DailyTicket {
 
 export interface JobLog {
   timestamp: string;
-  agent: 'Swarm Orchestrator' | 'Data Retriever' | 'Corners Specialist' | 'Cards & Referee Analyst' | 'Tactical Modeler' | 'Odds Value Hunter' | 'Ticket Synthesizer';
+  agent: 'Swarm Orchestrator' | 'Data Retriever' | 'Corners Specialist' | 'Cards & Referee Analyst' | 'Tactical Modeler' | 'Odds Value Hunter' | 'Context & Motivation Specialist' | 'Gemma-Ledger Agent' | 'Ticket Synthesizer';
   message: string;
   level: 'info' | 'success' | 'warn' | 'error';
   details?: Record<string, unknown>;

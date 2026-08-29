@@ -28,8 +28,10 @@ export interface OrchestratorLog {
     | 'Data Retriever'
     | 'Corners Specialist'
     | 'Cards & Referee Analyst'
+    | 'Context & Motivation Specialist'
     | 'Tactical Modeler'
     | 'Odds Value Hunter'
+    | 'Gemma-Ledger Agent'
     | 'Ticket Synthesizer';
   message: string;
   level: 'info' | 'success' | 'warn' | 'error';

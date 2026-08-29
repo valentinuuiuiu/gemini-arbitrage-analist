@@ -3,6 +3,7 @@ import { AnalyzeRequest } from '@/types/analysis';
 import { callSportsAI } from '@/lib/router';
 import { generateCacheKey, generateMatchCacheKey } from '@/lib/cache-key';
 import { getMatchFromCache, saveMatchToCache } from '@/lib/db';
+import { recordMatchDecisionsInLedger } from '@/lib/gemma-ledger';
 
 export async function POST(req: NextRequest) {
   try {
@@ -47,6 +48,13 @@ export async function POST(req: NextRequest) {
 
     // 4. Store generated result in SQLite database to prevent redundant calls
     await saveMatchToCache(cacheKey, body, result, source);
+
+    // 5. Automatically record each agent's decision in Gemma-Ledger for real-time accountability & audit
+    try {
+      await recordMatchDecisionsInLedger(body, result);
+    } catch (ledgerErr) {
+      console.warn('Non-fatal: could not log decisions into Gemma-Ledger:', ledgerErr);
+    }
 
     return NextResponse.json({
       success: true,

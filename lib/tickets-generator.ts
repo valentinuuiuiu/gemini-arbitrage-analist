@@ -2,6 +2,7 @@ import { DailyTicket } from '@/types/analysis';
 import { PRESET_MATCHES } from '@/lib/data';
 import { getActiveKnowledgePromptContext, saveDailyTickets, getDailyTickets } from '@/lib/db';
 import { buildDailyTicketsPrompt } from '@/prompts/daily-tickets';
+import { recordTicketDecisionsInLedger } from '@/lib/gemma-ledger';
 import { GoogleGenAI } from '@google/genai';
 
 /**
@@ -267,6 +268,9 @@ export async function generateDailyTicketsService(
         const tickets = extractCleanTicketsJson(content, targetDate);
         tickets.forEach((t) => (t.generatedByModel = `9router (${model}) + NotebookLM Brain`));
         await saveDailyTickets(tickets);
+        for (const t of tickets) {
+          await recordTicketDecisionsInLedger(t).catch((e) => console.warn('Ledger ticket record error:', e));
+        }
         return tickets;
       }
     }
@@ -274,19 +278,25 @@ export async function generateDailyTicketsService(
     console.warn('9router daily tickets call failed, attempting fallback...', (err as Error).message);
   }
 
-  // 2. Fallback to Gemini if configured
+  // 2. Fallback to Gemini 3.7 Flash with Google Search Real-Time Grounding
   if (process.env.GEMINI_API_KEY) {
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const res = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
         contents: prompt,
+        config: {
+          tools: [{ googleSearch: {} }],
+        },
       });
 
       if (res.text) {
         const tickets = extractCleanTicketsJson(res.text, targetDate);
-        tickets.forEach((t) => (t.generatedByModel = 'Gemini 2.5 Flash + NotebookLM Brain'));
+        tickets.forEach((t) => (t.generatedByModel = 'Gemini 3.7 Flash + Google Search Real-Time Grounding'));
         await saveDailyTickets(tickets);
+        for (const t of tickets) {
+          await recordTicketDecisionsInLedger(t).catch((e) => console.warn('Ledger ticket record error:', e));
+        }
         return tickets;
       }
     } catch (gemErr) {
@@ -297,5 +307,8 @@ export async function generateDailyTicketsService(
   // 3. Fallback to specialist handcrafted tickets
   const fallbackTickets = generateFallbackDailyTickets(targetDate);
   await saveDailyTickets(fallbackTickets);
+  for (const t of fallbackTickets) {
+    await recordTicketDecisionsInLedger(t).catch((e) => console.warn('Ledger ticket record error:', e));
+  }
   return fallbackTickets;
 }

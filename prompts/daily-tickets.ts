@@ -5,10 +5,25 @@ export function buildDailyTicketsPrompt(
   fixturesContext: string,
   knowledgeContext: string
 ): string {
+  const now = new Date();
+  const currentDateStr = now.toISOString().slice(0, 10);
+  const currentFormattedDate = now.toLocaleDateString('ro-RO', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
   return `Ești Echipa de Elită de Analiști Sportivi Cantitativi & Swarm Intelligence (specializați împotriva caselor de pariuri din România: Superbet, Casa Pariurilor și Unibet).
 
+📅 ANCORĂ TEMPORALĂ & CALIBRARE LA DATE REALE:
+- Data curentă reală a generării: ${currentDateStr} (${currentFormattedDate})
+- Data țintă pentru bilete: ${targetDate}
+- Sezonul competițional în desfășurare: 2026/2027
+- ATENȚIE: Calibrează meciurile, loturile și cotele STRICT la sezonul curent 2026/2027 și la meciurile programate pe data țintă (${targetDate}).
+
 OBIECTIVUL TĂU OBLIGATORIU:
-Generează EXACT 3 BILETE STRATEGICE PENTRU DATA DE ${targetDate}, bazate pe meciurile programate, cunoștințele de specialitate din Knowledge Base (NotebookLM) și analizele avansate de "Peste 3.5 / 4.5 cornere echipă" și "Primul cartonaș galben / Disciplină & Arbitraj".
+Generează EXACT 3 BILETE STRATEGICE PENTRU DATA DE ${targetDate}, bazate pe meciurile programate, cunoștințele de specialitate din Knowledge Base (NotebookLM) și analizele avansate de "Peste 3.5 / 4.5 cornere echipă", "Primul cartonaș galben / Disciplină & Arbitraj", și "Factorul Contextual & Presiunea Patronatului".
 
 ---
 ### 📚 MATERIALE DE SPECIALITATE ACTIVE (NOTEBOOK-LLM BRAIN):

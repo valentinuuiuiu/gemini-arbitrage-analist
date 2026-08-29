@@ -1,6 +1,6 @@
 {
   "name": "Analiza Sportiva AI",
-  "description": "Centru de comandă pentru analiză sportivă fotbal cu swarm de agenți AI, 3 bilete zilnice, validare istorică cu Recharts și cache persistent SQLite.",
+  "description": "Centru de comandă pentru analiză sportivă fotbal cu swarm de agenți AI, Gemma-Ledger cu auto-corecție, Revolut Bankroll cu Kelly Criterion și cache persistent SQLite.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -20,6 +20,7 @@ import {
   RotateCw,
   Zap,
   Scale,
+  Send,
 } from 'lucide-react';
 
 interface VerdictCardProps {
@@ -35,6 +36,21 @@ export function VerdictCard({ request, verdict, onSave, isSaved, onReAnalyze, on
   const [activeTab, setActiveTab] = useState<'date' | 'tactica' | 'psihic' | 'sinteza'>('sinteza');
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
+  const [showTelegramModal, setShowTelegramModal] = useState(false);
+  const [telegramMode, setTelegramMode] = useState<'webhook' | 'bot'>(() =>
+    typeof window !== 'undefined' && localStorage.getItem('swarm_tg_mode') === 'webhook' ? 'webhook' : 'webhook'
+  );
+  const [telegramWebhook, setTelegramWebhook] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('swarm_tg_webhook') || '' : ''
+  );
+  const [telegramToken, setTelegramToken] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('swarm_tg_token') || '' : ''
+  );
+  const [telegramChatId, setTelegramChatId] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('swarm_tg_chat') || '' : ''
+  );
+  const [isSendingTelegram, setIsSendingTelegram] = useState(false);
+  const [telegramStatus, setTelegramStatus] = useState<{ success: boolean; msg: string } | null>(null);
 
   const handleCopyMarkdown = () => {
     const markdown = formatAnalysisToMarkdown(request, verdict);
@@ -53,6 +69,62 @@ export function VerdictCard({ request, verdict, onSave, isSaved, onReAnalyze, on
       navigator.clipboard.writeText(url.toString());
       setShared(true);
       setTimeout(() => setShared(false), 2500);
+    }
+  };
+
+  const handleSendTelegram = async () => {
+    if (telegramMode === 'webhook' && !telegramWebhook) {
+      setShowTelegramModal(true);
+      return;
+    }
+    if (telegramMode === 'bot' && (!telegramToken || !telegramChatId)) {
+      setShowTelegramModal(true);
+      return;
+    }
+
+    setIsSendingTelegram(true);
+    setTelegramStatus(null);
+    try {
+      localStorage.setItem('swarm_tg_mode', telegramMode);
+      if (telegramWebhook) localStorage.setItem('swarm_tg_webhook', telegramWebhook);
+      if (telegramToken) localStorage.setItem('swarm_tg_token', telegramToken);
+      if (telegramChatId) localStorage.setItem('swarm_tg_chat', telegramChatId);
+
+      const primaryBet = verdict.recommendedBets?.[0];
+      const res = await fetch('/api/telegram/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          webhookUrl: telegramMode === 'webhook' ? telegramWebhook : undefined,
+          token: telegramMode === 'bot' ? telegramToken : undefined,
+          chatId: telegramMode === 'bot' ? telegramChatId : undefined,
+          matchTitle: `${request.home} vs ${request.away}`,
+          recommendation: primaryBet ? `${primaryBet.selection} (${primaryBet.market})` : verdict.verdictLabel,
+          odds: primaryBet?.oddsEstimate || '1.85',
+          bookmaker: 'Superbet / Casa Pariurilor / Unibet',
+          confidence: verdict.confidence,
+          xG: `${verdict.prob.home}% H / ${verdict.prob.draw}% D / ${verdict.prob.away}% A`,
+          rationale: verdict.rationale?.synthesis || verdict.headline,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setTelegramStatus({
+          success: true,
+          msg: data.message || 'Analiza a fost trimisă cu succes pe Telegram!',
+        });
+        setTimeout(() => setShowTelegramModal(false), 2500);
+      } else {
+        setTelegramStatus({
+          success: false,
+          msg: data.error || 'Eroare la trimiterea pe Telegram.',
+        });
+      }
+    } catch (e: unknown) {
+      setTelegramStatus({ success: false, msg: (e as Error).message || 'Eroare de rețea' });
+    } finally {
+      setIsSendingTelegram(false);
     }
   };
 
@@ -122,6 +194,16 @@ export function VerdictCard({ request, verdict, onSave, isSaved, onReAnalyze, on
           >
             {shared ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5 text-zinc-400" />}
             <span className="hidden sm:inline">{shared ? 'Copiat' : 'Share'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTelegramModal(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#229ED9]/20 hover:bg-[#229ED9]/30 border border-[#229ED9]/40 text-[#229ED9] text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+            title="Trimite analiza automat pe Telegram"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Telegram</span>
           </button>
 
           {onCompare && (
@@ -422,6 +504,138 @@ export function VerdictCard({ request, verdict, onSave, isSaved, onReAnalyze, on
         <span>Cheie SQLite: {verdict.cacheKey || `${request.liga}_${request.home}_${request.away}`}</span>
         <span>Generat: {new Date(verdict.generatedAt).toLocaleString('ro-RO')}</span>
       </div>
+
+      {/* Telegram Configuration & Send Modal */}
+      {showTelegramModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="bg-zinc-950 border border-amber-500/30 w-full max-w-lg rounded-2xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <h3 className="text-sm font-black uppercase text-white flex items-center gap-2">
+                <Send className="w-4 h-4 text-amber-400" />
+                <span>Trimite Analiza pe Telegram (Webhook / Bot)</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowTelegramModal(false)}
+                className="text-zinc-400 hover:text-white cursor-pointer font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Mode Selector */}
+            <div className="flex items-center gap-2 p-1 bg-zinc-900 rounded-xl border border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setTelegramMode('webhook')}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  telegramMode === 'webhook'
+                    ? 'bg-amber-400 text-black shadow font-black'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                ⚡ Webhook URL Direct
+              </button>
+              <button
+                type="button"
+                onClick={() => setTelegramMode('bot')}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  telegramMode === 'bot'
+                    ? 'bg-amber-400 text-black shadow font-black'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                🤖 Bot Token & Chat ID
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {telegramMode === 'webhook' ? (
+                <div>
+                  <label className="text-[11px] font-bold text-zinc-300 uppercase block mb-1">
+                    Telegram Webhook URL / Endpoint
+                  </label>
+                  <input
+                    type="url"
+                    value={telegramWebhook}
+                    onChange={(e) => setTelegramWebhook(e.target.value)}
+                    placeholder="https://api.telegram.org/bot<TOKEN>/sendMessage sau https://webhook.site/..."
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs focus:border-amber-400 focus:outline-none"
+                  />
+                  <p className="text-[10px] text-zinc-500 mt-1">
+                    Trimite automat semnalul formatat cu selecție, cote Superbet/Casa Pariurilor și validare Gemma-Ledger.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="text-[11px] font-bold text-zinc-300 uppercase block mb-1">Telegram Bot Token</label>
+                    <input
+                      type="password"
+                      value={telegramToken}
+                      onChange={(e) => setTelegramToken(e.target.value)}
+                      placeholder="ex: 123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ"
+                      className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs focus:border-amber-400 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-zinc-300 uppercase block mb-1">Chat ID / Canal / Grup</label>
+                    <input
+                      type="text"
+                      value={telegramChatId}
+                      onChange={(e) => setTelegramChatId(e.target.value)}
+                      placeholder="ex: -1001234567890 sau @canalulmeu"
+                      className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs focus:border-amber-400 focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* Message Format Preview */}
+              <div className="bg-zinc-900/90 p-3 rounded-xl border border-zinc-800 text-[11px] text-zinc-300 space-y-1 font-mono">
+                <div className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Previzualizare Semnal Telegram:</div>
+                <div className="text-zinc-200">🟡 TRADE-NEXUS AgentX | Semnal Fotbal 🟡</div>
+                <div>⚽ Meci: {request.home} vs {request.away}</div>
+                <div>🎯 Pronostic: {verdict.recommendedBets?.[0]?.selection || verdict.verdictLabel}</div>
+                <div>💰 Cotă: {verdict.recommendedBets?.[0]?.oddsEstimate || '1.85'} (Superbet / Casa Pariurilor / Unibet)</div>
+                <div>📊 Încredere: {verdict.confidence}% • Gemma-Ledger Calibrated</div>
+              </div>
+
+              {telegramStatus && (
+                <div
+                  className={`p-3 rounded-xl text-xs font-semibold ${
+                    telegramStatus.success
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                  }`}
+                >
+                  {telegramStatus.msg}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setShowTelegramModal(false)}
+                className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold hover:bg-zinc-700 cursor-pointer"
+              >
+                Anulează
+              </button>
+              <button
+                type="button"
+                onClick={handleSendTelegram}
+                disabled={isSendingTelegram || (telegramMode === 'webhook' ? !telegramWebhook : !telegramToken || !telegramChatId)}
+                className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-40 cursor-pointer shadow-lg shadow-amber-500/20"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{isSendingTelegram ? 'Se trimite...' : 'Trimite pe Telegram'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   updatePredictionOutcomeStatus,
   deletePredictionOutcome,
 } from '@/lib/db';
+import { runGemmaLedgerSelfCorrectionAudit } from '@/lib/gemma-ledger';
 import { OutcomeStatus, PredictionOutcome } from '@/types/analysis';
 
 export async function GET(req: NextRequest) {
@@ -42,6 +43,12 @@ export async function POST(req: NextRequest) {
         );
       }
       await updatePredictionOutcomeStatus(id, status as OutcomeStatus, actualResult);
+      // Auto-trigger self-correction audit
+      try {
+        await runGemmaLedgerSelfCorrectionAudit();
+      } catch (auditErr) {
+        console.warn('Non-fatal ledger audit notice on outcome update:', auditErr);
+      }
       const updatedStats = await getAccuracyStats();
       return NextResponse.json({ success: true, data: updatedStats });
     }
@@ -54,6 +61,11 @@ export async function POST(req: NextRequest) {
         );
       }
       const saved = await savePredictionOutcome(outcome as Partial<PredictionOutcome>);
+      try {
+        await runGemmaLedgerSelfCorrectionAudit();
+      } catch (auditErr) {
+        console.warn('Non-fatal ledger audit notice on outcome add:', auditErr);
+      }
       const updatedStats = await getAccuracyStats();
       return NextResponse.json({ success: true, data: updatedStats, saved });
     }

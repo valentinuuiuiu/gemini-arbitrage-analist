@@ -68,22 +68,35 @@ export async function startBackgroundSwarmJob(
       });
 
       // Step 3: Cards & Referee Analysis
-      await new Promise((r) => setTimeout(r, 700));
+      await new Promise((r) => setTimeout(r, 600));
       await updateLongJob(job.id, {
-        progress: 55,
-        currentStep: 'Analiză disciplină & selecție Primul Cartonaș Galben...',
+        progress: 50,
+        currentStep: 'Analiză disciplină & selecție Cartonașe Galbene / Arbitri...',
       });
       await addJobLog(job.id, {
         timestamp: new Date().toISOString(),
         agent: 'Cards & Referee Analyst',
-        message: 'Calculat toleranța arbitrilor din SuperLiga & detectat dueluri 1v1 propice pentru "Primul Cartonaș".',
+        message: 'Calculat toleranța arbitrilor din SuperLiga & detectat dueluri 1v1 propice pentru cartonașe.',
         level: 'info',
       });
 
-      // Step 4: Bookmaker Odds Benchmarking
+      // Step 4: Context & Motivation Analysis (Patron pressure, European congestion, dressing room morale)
       await new Promise((r) => setTimeout(r, 600));
       await updateLongJob(job.id, {
-        progress: 75,
+        progress: 68,
+        currentStep: 'Analiză context calitativ: declarații conducere, rotație lot & motivație...',
+      });
+      await addJobLog(job.id, {
+        timestamp: new Date().toISOString(),
+        agent: 'Context & Motivation Specialist',
+        message: 'Evaluat presiunea patronatului, oboseala europeană (UEFA hangover), meciuri cu miză asimetrică și rotația preconizată a primului 11.',
+        level: 'info',
+      });
+
+      // Step 5: Bookmaker Odds Benchmarking
+      await new Promise((r) => setTimeout(r, 600));
+      await updateLongJob(job.id, {
+        progress: 80,
         currentStep: 'Comparație marje Superbet vs Casa Pariurilor vs Unibet...',
       });
       await addJobLog(job.id, {
@@ -93,9 +106,9 @@ export async function startBackgroundSwarmJob(
         level: 'info',
       });
 
-      // Step 5: Synthesis of 3 Master Tickets
+      // Step 6: Synthesis of 3 Master Tickets
       await updateLongJob(job.id, {
-        progress: 88,
+        progress: 90,
         currentStep: 'Sinteză finală: Biletul Zilei, Biletul Specialiștilor și Biletul Bombă...',
       });
 

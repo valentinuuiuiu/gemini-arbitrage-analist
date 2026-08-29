@@ -26,7 +26,9 @@ export function MatchForm({ initialData, onSubmit, isLoading }: MatchFormProps) 
   const [liga, setLiga] = useState(initialData.liga || 'SuperLiga România');
   const [home, setHome] = useState(initialData.home || 'FCSB');
   const [away, setAway] = useState(initialData.away || 'CFR Cluj');
-  const [date, setDate] = useState(initialData.date || '2026-08-30 20:30');
+  const [date, setDate] = useState(
+    () => initialData.date || `${new Date().toISOString().slice(0, 10)} 20:30`
+  );
   const [note, setNote] = useState(initialData.note || '');
 
   // Advanced Stats

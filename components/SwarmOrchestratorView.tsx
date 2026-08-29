@@ -7,6 +7,8 @@ import {
   OrchestratorMatch,
   OrchestratorLog,
 } from '@/types/orchestrator';
+import { AutoCalibrationEvent } from '@/types/drift';
+import { SwarmDriftMonitor } from '@/components/SwarmDriftMonitor';
 import { AnalyzeRequest } from '@/types/analysis';
 import {
   Bot,
@@ -48,23 +50,31 @@ const INITIAL_ORCHESTRATOR_MESSAGE: OrchestratorMessage = {
   role: 'assistant',
   timestamp: 'Acum',
   content:
-    'Salut! Sunt **Swarm Orchestrator**, comandantul echipei tale de agenți AI specializați în fotbal. Pentru fiecare cerere, împart sarcina între 4 sub-agenți dedicați:\n\n' +
-    '• **Data Retriever**: scanează ultimele 5 jocuri (W-D-L), diferențialul xG acasă/deplasare și meciurile H2H.\n' +
+    'Salut! Sunt **Swarm Orchestrator**, comandantul echipei tale de agenți AI specializați în fotbal cu calibrare la date reale în timp real (Google Search Grounding). Pentru fiecare cerere, coordonez 6 sub-agenți dedicați:\n\n' +
+    '• **Data Retriever**: scanează ultimele 5 jocuri reale (W-D-L), diferențialul xG acasă/deplasare și meciurile H2H.\n' +
     '• **Corners Specialist**: identifică presiunea pe flancuri și oportunitățile de Peste 3.5 / 4.5 cornere.\n' +
     '• **Cards & Referee Analyst**: calculează toleranța arbitrilor delegați și riscul de avertismente.\n' +
-    '• **Odds Value Hunter**: vânează erorile de cotare la **Superbet**, **Casa Pariurilor** și **Unibet**.\n\n' +
-    'Spune-mi ce cauți (ex: *"Vreau 20 de meciuri sigure pentru mâine din toată lumea"*, *"Top 10 cote din SuperLiga și Premier League"*, sau *"Meciuri cu cornere mari"*), iar eu voi asambla lista completă din care îți poți alege selecțiile preferate!',
+    '• **Context & Motivation Specialist**: evaluează psihologia patronatului, presiunea pe antrenor, oboseala europeană (UEFA hangover) și rotațiile de lot.\n' +
+    '• **Odds Value Hunter**: vânează erorile de cotare la **Superbet**, **Casa Pariurilor** și **Unibet**.\n' +
+    '• **Gemma-Ledger Auditor**: verifică deciziile în raport cu greșelile din meciurile trecute pentru auto-corectare continuă.\n\n' +
+    'Spune-mi ce cauți (ex: *"Vreau 20 de meciuri sigure pentru mâine din toată lumea"*, *"Top 10 cote din SuperLiga și Premier League"*, sau *"Meciuri cu cornere mari"*), iar eu voi asambla lista completă cu date proaspete!',
   swarmLogs: [
     {
       timestamp: '00:01',
       agent: 'Swarm Orchestrator',
-      message: 'Sistem inițializat. Conexiuni active cu Superbet, Casa Pariurilor și Unibet.',
+      message: 'Sistem inițializat. Conexiuni active cu Superbet, Casa Pariurilor și Unibet. Calibrare temporală real-time activă.',
       level: 'success',
     },
     {
       timestamp: '00:01',
       agent: 'Data Retriever',
-      message: 'Bază de date pregătită pentru analiza ultimelor 5 meciuri & indici xG.',
+      message: 'Bază de date conectată cu Google Search Grounding pentru analiza ultimelor 5 meciuri & indici xG actuali.',
+      level: 'info',
+    },
+    {
+      timestamp: '00:01',
+      agent: 'Context & Motivation Specialist',
+      message: 'Monitorizare activă: declarații patroni, presiune pe bancă, rotație UEFA și mize asimetrice.',
       level: 'info',
     },
   ],
@@ -269,8 +279,36 @@ export function SwarmOrchestratorView({
     }
   };
 
+  const handleCalibrationComplete = (event: AutoCalibrationEvent) => {
+    const calibMsgId = `calib-${++msgCounter}`;
+    const calibMsg: OrchestratorMessage = {
+      id: calibMsgId,
+      role: 'assistant',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      content:
+        `⚡ **Secvență de Auto-Calibrare Real-Time Executată cu Succes!**\n\n` +
+        `• **Motiv:** ${event.triggerReason}\n` +
+        `• **Acuratețe Recalibrată:** ${event.preAccuracy}% ➔ **${event.postAccuracy}%** (Prag minim de siguranță: ${event.threshold}%)\n` +
+        `• **Sub-Agenți Recalibrați:** ${event.calibratedAgents.join(', ')}\n` +
+        `• **Directive Noi Salvate în Memorie:** ${event.directivesGeneratedCount} reguli adaptive de auto-corecție au fost sincronizate în baza de date SQLite.\n\n` +
+        `Toate analizele și selecțiile viitoare de meciuri vor aplica automat noile filtre de prudență împotriva deviațiilor statistice.`,
+      swarmLogs: event.stepLogs.map((s) => ({
+        timestamp: s.timestamp,
+        agent: 'Gemma-Ledger Agent' as const,
+        message: `${s.step}: ${s.detail}`,
+        level: s.status === 'error' ? ('error' as const) : s.status === 'warn' ? ('warn' as const) : ('success' as const),
+      })),
+    };
+
+    setMessages((prev) => [...prev, calibMsg]);
+    setActiveLogAccordion((prev) => ({ ...prev, [calibMsgId]: true }));
+  };
+
   return (
     <div className="w-full space-y-6">
+      {/* Real-Time Drift & Auto-Calibration Monitor on Swarm Dashboard */}
+      <SwarmDriftMonitor onCalibrationComplete={handleCalibrationComplete} />
+
       {/* Top Banner / Agent Control Room */}
       <div className="p-5 rounded-2xl bg-gradient-to-r from-zinc-900 via-zinc-900/90 to-zinc-950 border border-zinc-800 backdrop-blur-md shadow-xl">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
