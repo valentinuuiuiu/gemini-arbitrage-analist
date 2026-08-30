@@ -81,11 +81,12 @@ const INITIAL_ORCHESTRATOR_MESSAGE: OrchestratorMessage = {
 };
 
 const QUICK_PROMPTS = [
-  'Vreau 20 de meciuri sigure pentru mâine din toată lumea',
-  'Analizează meciurile de top din SuperLiga României și Premier League',
-  'Găsește 10 selecții pe Cornere & Flancuri cu cotă peste 1.60',
-  'Top 8 meciuri tensionate cu arbitri severi pentru Cartonașe Galbene',
-  'Caută 5 ponturi cu Cotă Sigură (1.40 - 1.70) și +90% încredere',
+  '⚡ Caută meciurile live reale din SuperLiga România (Deep Research)',
+  'Vreau 20 de meciuri sigure din toată lumea cu analiza ultimelor 5 meciuri',
+  'Analizează U Craiova vs Oțelul și U Cluj vs Farul (ultimele 5 meciuri, xG, cote)',
+  'Găsește 10 selecții pe Cornere & Flancuri cu cotă peste 1.60 la Superbet',
+  'Top 8 meciuri tensionate cu arbitri severi pentru Cartonașe la Casa Pariurilor',
+  'Caută 5 ponturi cu Cotă Sigură (1.40 - 1.70) și +90% încredere la Unibet',
 ];
 
 export function SwarmOrchestratorView({

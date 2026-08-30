@@ -14,7 +14,12 @@ import {
   Layers,
   TrendingUp,
   Loader2,
+  Search,
+  Globe,
+  CheckCircle2,
+  ShieldAlert,
 } from 'lucide-react';
+import { DeepResearchResult, LiveRoundFixture } from '@/lib/deep-research';
 
 interface MatchFormProps {
   initialData: Partial<AnalyzeRequest>;
@@ -24,8 +29,8 @@ interface MatchFormProps {
 
 export function MatchForm({ initialData, onSubmit, isLoading }: MatchFormProps) {
   const [liga, setLiga] = useState(initialData.liga || 'SuperLiga România');
-  const [home, setHome] = useState(initialData.home || 'FCSB');
-  const [away, setAway] = useState(initialData.away || 'CFR Cluj');
+  const [home, setHome] = useState(initialData.home || 'Universitatea Craiova');
+  const [away, setAway] = useState(initialData.away || 'Oțelul Galați');
   const [date, setDate] = useState(
     () => initialData.date || `${new Date().toISOString().slice(0, 10)} 20:30`
   );
@@ -33,16 +38,26 @@ export function MatchForm({ initialData, onSubmit, isLoading }: MatchFormProps) 
 
   // Advanced Stats
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [homeForm, setHomeForm] = useState(initialData.stats?.homeForm || 'W-W-D-W-W');
-  const [awayForm, setAwayForm] = useState(initialData.stats?.awayForm || 'D-W-W-L-D');
-  const [homeXG, setHomeXG] = useState(initialData.stats?.homeXG || '1.92');
-  const [awayXG, setAwayXG] = useState(initialData.stats?.awayXG || '1.35');
-  const [injuries, setInjuries] = useState(initialData.stats?.injuries || 'FCSB: lot complet valid. CFR: absență titular pe flancul stâng.');
-  const [h2h, setH2h] = useState(initialData.stats?.h2h || 'FCSB neînvinsă în ultimele 3 dueluri directe acasă.');
+  const [homeForm, setHomeForm] = useState(initialData.stats?.homeForm || 'W-D-W-W-L');
+  const [awayForm, setAwayForm] = useState(initialData.stats?.awayForm || 'D-D-W-D-L');
+  const [homeXG, setHomeXG] = useState(initialData.stats?.homeXG || '1.85');
+  const [awayXG, setAwayXG] = useState(initialData.stats?.awayXG || '0.88');
+  const [injuries, setInjuries] = useState(initialData.stats?.injuries || 'Craiova: lot complet valid. Oțelul: fundaș stânga suspendat.');
+  const [h2h, setH2h] = useState(initialData.stats?.h2h || 'Craiova neînvinsă acasă în ultimele 3 dueluri directe.');
   const [bookmaker, setBookmaker] = useState(initialData.stats?.bookmakerOdds?.bookmaker || 'Superbet');
-  const [odd1, setOdd1] = useState(initialData.stats?.bookmakerOdds?.home || '2.15');
-  const [oddX, setOddX] = useState(initialData.stats?.bookmakerOdds?.draw || '3.25');
-  const [odd2, setOdd2] = useState(initialData.stats?.bookmakerOdds?.away || '3.50');
+  const [odd1, setOdd1] = useState(initialData.stats?.bookmakerOdds?.home || '1.72');
+  const [oddX, setOddX] = useState(initialData.stats?.bookmakerOdds?.draw || '3.45');
+  const [odd2, setOdd2] = useState(initialData.stats?.bookmakerOdds?.away || '5.25');
+
+  // Deep Research & Live Fixtures States
+  const [isDeepResearching, setIsDeepResearching] = useState(false);
+  const [deepResearchData, setDeepResearchData] = useState<DeepResearchResult | null>(null);
+  const [researchSuccessMsg, setResearchSuccessMsg] = useState<string | null>(null);
+  const [researchErrorMsg, setResearchErrorMsg] = useState<string | null>(null);
+
+  const [isLoadingFixtures, setIsLoadingFixtures] = useState(false);
+  const [liveFixtures, setLiveFixtures] = useState<LiveRoundFixture[]>([]);
+  const [showFixturesModal, setShowFixturesModal] = useState(false);
 
   const selectedLeagueObj = POPULAR_LEAGUES.find((l) => l.name === liga);
 
@@ -59,6 +74,86 @@ export function MatchForm({ initialData, onSubmit, isLoading }: MatchFormProps) 
     const tempOdd = odd1;
     setOdd1(odd2);
     setOdd2(tempOdd);
+  };
+
+  const handleRunDeepResearch = async () => {
+    if (!home.trim() || !away.trim()) return;
+    setIsDeepResearching(true);
+    setResearchSuccessMsg(null);
+    setResearchErrorMsg(null);
+
+    try {
+      const res = await fetch('/api/research/deep', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ home, away, liga, date }),
+      });
+
+      const data = await res.json();
+      if (data.success && data.data) {
+        const d: DeepResearchResult = data.data;
+        setDeepResearchData(d);
+        if (d.homeFormString) setHomeForm(d.homeFormString);
+        if (d.awayFormString) setAwayForm(d.awayFormString);
+        if (d.homeXG) setHomeXG(d.homeXG);
+        if (d.awayXG) setAwayXG(d.awayXG);
+        if (d.injuriesAndSuspensions) setInjuries(d.injuriesAndSuspensions);
+        if (d.h2hSummary) setH2h(d.h2hSummary);
+
+        if (d.bookmakerOdds?.superbet && bookmaker === 'Superbet') {
+          setOdd1(d.bookmakerOdds.superbet.home);
+          setOddX(d.bookmakerOdds.superbet.draw);
+          setOdd2(d.bookmakerOdds.superbet.away);
+        } else if (d.bookmakerOdds?.casaPariurilor && bookmaker === 'Casa Pariurilor') {
+          setOdd1(d.bookmakerOdds.casaPariurilor.home);
+          setOddX(d.bookmakerOdds.casaPariurilor.draw);
+          setOdd2(d.bookmakerOdds.casaPariurilor.away);
+        } else if (d.bookmakerOdds?.unibet && bookmaker === 'Unibet') {
+          setOdd1(d.bookmakerOdds.unibet.home);
+          setOddX(d.bookmakerOdds.unibet.draw);
+          setOdd2(d.bookmakerOdds.unibet.away);
+        }
+
+        setShowAdvanced(true);
+        setResearchSuccessMsg(`✅ Deep Research complet! Am scanat ultimele 5 meciuri reale pentru ${home} și ${away}, plus cotele Superbet, Casa Pariurilor și Unibet.`);
+      } else {
+        setResearchErrorMsg(data.error || 'Eroare la executarea deep research.');
+      }
+    } catch (err) {
+      setResearchErrorMsg((err as Error).message || 'Eroare de rețea.');
+    } finally {
+      setIsDeepResearching(false);
+    }
+  };
+
+  const handleFetchLiveFixtures = async () => {
+    setIsLoadingFixtures(true);
+    setShowFixturesModal(true);
+    try {
+      const res = await fetch(`/api/research/fixtures?league=${encodeURIComponent(liga)}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.data)) {
+        setLiveFixtures(data.data);
+      }
+    } catch (err) {
+      console.error('Error fetching live fixtures:', err);
+    } finally {
+      setIsLoadingFixtures(false);
+    }
+  };
+
+  const handleSelectLiveFixture = (fixture: LiveRoundFixture) => {
+    setHome(fixture.home);
+    setAway(fixture.away);
+    setLiga(fixture.league);
+    setDate(fixture.date);
+    if (fixture.superbetOdds) {
+      setOdd1(fixture.superbetOdds.home);
+      setOddX(fixture.superbetOdds.draw);
+      setOdd2(fixture.superbetOdds.away);
+    }
+    setShowFixturesModal(false);
+    setShowAdvanced(true);
   };
 
   const handleLoadPreset = (preset: typeof PRESET_MATCHES[0]) => {
@@ -115,14 +210,26 @@ export function MatchForm({ initialData, onSubmit, isLoading }: MatchFormProps) 
 
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/90 shadow-xl p-5 sm:p-6 space-y-6">
-      {/* Quick Presets Bar */}
+      {/* Quick Presets & Live Fixtures Bar */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5 uppercase tracking-wider">
             <Flame className="w-3.5 h-3.5 text-amber-400" />
-            Preseturi Rapide (1-Click Test):
+            Meciuri Reale & Preseturi:
           </span>
-          <span className="text-[11px] text-zinc-400 hidden sm:inline">Încarcă date + cote bookmakers</span>
+          <button
+            type="button"
+            onClick={handleFetchLiveFixtures}
+            disabled={isLoadingFixtures}
+            className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            {isLoadingFixtures ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Globe className="w-3.5 h-3.5 text-emerald-400" />
+            )}
+            <span>Scanează Meciuri Live SuperLiga (Google Search)</span>
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -139,6 +246,198 @@ export function MatchForm({ initialData, onSubmit, isLoading }: MatchFormProps) 
           ))}
         </div>
       </div>
+
+      {/* Live Fixtures Modal / Picker */}
+      {showFixturesModal && (
+        <div className="p-4 rounded-xl bg-zinc-950 border border-emerald-500/40 space-y-3 animate-in fade-in">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
+              <Globe className="w-4 h-4" />
+              <span>Program Meciuri Reale Identificate pe Net ({liga}):</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowFixturesModal(false)}
+              className="text-xs text-zinc-400 hover:text-white px-2 py-0.5 rounded bg-zinc-800"
+            >
+              Închide
+            </button>
+          </div>
+
+          {isLoadingFixtures ? (
+            <div className="flex items-center justify-center py-6 gap-2 text-xs text-zinc-400">
+              <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+              <span>Căutare Google Grounding în curs pentru meciurile din {liga}...</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {liveFixtures.map((fix) => (
+                <div
+                  key={fix.id}
+                  onClick={() => handleSelectLiveFixture(fix)}
+                  className="p-3 rounded-lg bg-zinc-900 hover:bg-zinc-850 border border-zinc-800 hover:border-emerald-500/60 cursor-pointer transition-all space-y-1.5"
+                >
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-white">{fix.home} vs {fix.away}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px]">
+                      {fix.importanceTag}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-zinc-400">
+                    <span>📅 {fix.date}</span>
+                    {fix.superbetOdds && (
+                      <span className="font-mono text-amber-300">
+                        1: {fix.superbetOdds.home} | X: {fix.superbetOdds.draw} | 2: {fix.superbetOdds.away}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Deep Research Tool Action Banner */}
+      <div className="p-3.5 rounded-xl bg-gradient-to-r from-emerald-950/40 via-zinc-900 to-cyan-950/40 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+            <Search className="w-4 h-4 text-emerald-400" />
+            <span>Agent Deep Research & Google Grounding</span>
+          </div>
+          <p className="text-[11px] text-zinc-400">
+            Scanează ultimele 5 meciuri reale, scoruri, xG și cotele Superbet, Casa Pariurilor & Unibet pentru <strong className="text-white">{home}</strong> vs <strong className="text-white">{away}</strong>.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleRunDeepResearch}
+          disabled={isDeepResearching || !home.trim() || !away.trim()}
+          className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap shadow-sm shadow-emerald-500/30"
+        >
+          {isDeepResearching ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Deep Research pe Net...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>⚡ Deep Research Ultimele 5 Meciuri</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {researchSuccessMsg && (
+        <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-300 flex items-start gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>{researchSuccessMsg}</span>
+        </div>
+      )}
+
+      {researchErrorMsg && (
+        <div className="p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300 flex items-start gap-2">
+          <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+          <span>{researchErrorMsg}</span>
+        </div>
+      )}
+
+      {/* Deep Research Real Findings Preview */}
+      {deepResearchData && (
+        <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3 text-xs">
+          <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
+            <span className="font-bold text-zinc-200 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              Rezultate Deep Research Ultimele 5 Meciuri:
+            </span>
+            <span className="text-[10px] text-zinc-400">
+              Surse: {deepResearchData.sources?.join(', ') || 'Google Search'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Home last 5 */}
+            <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-emerald-400">{deepResearchData.homeTeam} (Gazde)</span>
+                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-200">
+                  Formă: {deepResearchData.homeFormString}
+                </span>
+              </div>
+              <div className="space-y-1">
+                {deepResearchData.homeLast5?.map((m, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-[11px] text-zinc-300 border-b border-zinc-800/50 pb-1">
+                    <span>vs {m.opponent}</span>
+                    <span className="flex items-center gap-1.5 font-mono">
+                      <span>{m.score}</span>
+                      <span className={`px-1 rounded text-[9px] font-bold ${
+                        m.result === 'W' ? 'bg-emerald-500/20 text-emerald-400' :
+                        m.result === 'D' ? 'bg-amber-500/20 text-amber-400' :
+                        'bg-rose-500/20 text-rose-400'
+                      }`}>
+                        {m.result}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Away last 5 */}
+            <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-cyan-400">{deepResearchData.awayTeam} (Oaspeți)</span>
+                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-200">
+                  Formă: {deepResearchData.awayFormString}
+                </span>
+              </div>
+              <div className="space-y-1">
+                {deepResearchData.awayLast5?.map((m, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-[11px] text-zinc-300 border-b border-zinc-800/50 pb-1">
+                    <span>vs {m.opponent}</span>
+                    <span className="flex items-center gap-1.5 font-mono">
+                      <span>{m.score}</span>
+                      <span className={`px-1 rounded text-[9px] font-bold ${
+                        m.result === 'W' ? 'bg-emerald-500/20 text-emerald-400' :
+                        m.result === 'D' ? 'bg-amber-500/20 text-amber-400' :
+                        'bg-rose-500/20 text-rose-400'
+                      }`}>
+                        {m.result}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Odds Comparison Table */}
+          {deepResearchData.bookmakerOdds && (
+            <div className="p-2.5 rounded-lg bg-zinc-900/80 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
+              <span className="text-zinc-300 font-semibold">🔍 Comparație Cote Reale:</span>
+              <div className="flex flex-wrap gap-3 font-mono">
+                {deepResearchData.bookmakerOdds.superbet && (
+                  <span className="text-zinc-300">
+                    <strong className="text-red-400">Superbet:</strong> 1: {deepResearchData.bookmakerOdds.superbet.home} | X: {deepResearchData.bookmakerOdds.superbet.draw} | 2: {deepResearchData.bookmakerOdds.superbet.away}
+                  </span>
+                )}
+                {deepResearchData.bookmakerOdds.casaPariurilor && (
+                  <span className="text-zinc-300">
+                    <strong className="text-yellow-400">Casa Pariurilor:</strong> 1: {deepResearchData.bookmakerOdds.casaPariurilor.home} | X: {deepResearchData.bookmakerOdds.casaPariurilor.draw} | 2: {deepResearchData.bookmakerOdds.casaPariurilor.away}
+                  </span>
+                )}
+                {deepResearchData.bookmakerOdds.unibet && (
+                  <span className="text-zinc-300">
+                    <strong className="text-emerald-400">Unibet:</strong> 1: {deepResearchData.bookmakerOdds.unibet.home} | X: {deepResearchData.bookmakerOdds.unibet.draw} | 2: {deepResearchData.bookmakerOdds.unibet.away}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* League Selector */}

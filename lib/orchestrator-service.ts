@@ -737,7 +737,7 @@ export async function executeSwarmOrchestrator(
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const geminiResponse = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.7-flash',
         contents: prompt,
         config: {
           tools: [{ googleSearch: {} }],
@@ -751,7 +751,7 @@ export async function executeSwarmOrchestrator(
         return result;
       }
     } catch (geminiErr) {
-      console.warn('Gemini error for Swarm Orchestrator, using built-in calibrated dataset:', (geminiErr as Error).message);
+      console.warn('Gemini error for Swarm Orchestrator, using calibrated multi-club analytical dataset:', (geminiErr as Error).message);
     }
   }
 

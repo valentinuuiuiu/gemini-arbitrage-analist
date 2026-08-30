@@ -17,7 +17,9 @@ import { HistoryDrawer } from '@/components/HistoryDrawer';
 import { AuthModal } from '@/components/AuthModal';
 import { SwarmOrchestratorView } from '@/components/SwarmOrchestratorView';
 import { GemmaLedgerView } from '@/components/GemmaLedgerView';
+import { AutonomousCronView } from '@/components/AutonomousCronView';
 import { RevolutBankrollView } from '@/components/RevolutBankrollView';
+import McpAgentView from '@/components/McpAgentView';
 import { useAuth } from '@/context/AuthContext';
 import { AlertCircle, RefreshCw, Server, Terminal, Zap } from 'lucide-react';
 
@@ -76,7 +78,7 @@ function DashboardContent() {
 
   const [routerStatus, setRouterStatus] = useState<'online' | 'offline' | 'checking'>('checking');
   const [pingMs, setPingMs] = useState<number | undefined>(undefined);
-  const [activeTab, setActiveTab] = useState<'orchestrator' | 'ledger' | 'revolut' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare'>('orchestrator');
+  const [activeTab, setActiveTab] = useState<'orchestrator' | 'ledger' | 'autonomous' | 'revolut' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare' | 'mcp'>('orchestrator');
 
   // Modals state
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -401,6 +403,13 @@ function DashboardContent() {
           </div>
         )}
 
+        {/* Tab 0.55: Auto-Pilot Cron Engine & Verificare Fapte */}
+        {activeTab === 'autonomous' && (
+          <div className="animate-fade-in">
+            <AutonomousCronView />
+          </div>
+        )}
+
         {/* Tab 0.6: Revolut Bankroll & Kelly Criterion Auto-Execution Engine */}
         {activeTab === 'revolut' && (
           <div className="animate-fade-in">
@@ -546,6 +555,11 @@ function DashboardContent() {
               }}
               onOpenHistory={() => setIsHistoryOpen(true)}
             />
+          </div>
+        )}
+        {activeTab === 'mcp' && (
+          <div className="animate-fade-in">
+            <McpAgentView />
           </div>
         )}
       </main>

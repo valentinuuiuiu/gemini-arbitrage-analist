@@ -5,8 +5,8 @@ import { History, Settings, Zap, User, LogOut, Activity, Target, ShieldAlert } f
 import { useAuth } from '@/context/AuthContext';
 
 interface NavbarProps {
-  activeTab: 'orchestrator' | 'ledger' | 'revolut' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare';
-  onSelectTab: (tab: 'orchestrator' | 'ledger' | 'revolut' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare') => void;
+  activeTab: 'orchestrator' | 'ledger' | 'autonomous' | 'revolut' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare' | 'mcp';
+  onSelectTab: (tab: 'orchestrator' | 'ledger' | 'autonomous' | 'revolut' | 'match' | 'tickets' | 'knowledge' | 'jobs' | 'analytics' | 'compare' | 'mcp') => void;
   routerStatus: 'online' | 'offline' | 'checking';
   pingMs?: number;
   model: string;
@@ -109,6 +109,19 @@ export function Navbar({
 
           <button
             type="button"
+            onClick={() => onSelectTab('autonomous')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeTab === 'autonomous'
+                ? 'bg-amber-400 text-black shadow-md shadow-amber-500/20 font-black'
+                : 'text-amber-400 hover:text-amber-300'
+            }`}
+            title="Auto-Pilot Cron Jobs & Verificare Fapte"
+          >
+            ⚡ Auto-Pilot Cron
+          </button>
+
+          <button
+            type="button"
             onClick={() => onSelectTab('revolut')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
               activeTab === 'revolut'
@@ -189,6 +202,18 @@ export function Navbar({
             }`}
           >
             ⚖️ Compară
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('mcp')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeTab === 'mcp'
+                ? 'bg-fuchsia-500 text-black shadow-md shadow-fuchsia-500/20 font-black'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+            title="MCP Sync VSCode"
+          >
+            🔌 MCP
           </button>
         </nav>
 
@@ -390,6 +415,18 @@ export function Navbar({
 
         <button
           type="button"
+          onClick={() => onSelectTab('autonomous')}
+          className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
+            activeTab === 'autonomous'
+              ? 'bg-amber-400 text-black'
+              : 'text-amber-400 bg-zinc-900'
+          }`}
+        >
+          ⚡ Auto-Pilot
+        </button>
+
+        <button
+          type="button"
           onClick={() => onSelectTab('revolut')}
           className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
             activeTab === 'revolut'
@@ -470,6 +507,17 @@ export function Navbar({
           }`}
         >
           ⚖️ Compară
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectTab('mcp')}
+          className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
+            activeTab === 'mcp'
+              ? 'bg-fuchsia-500 text-black'
+              : 'text-zinc-400 bg-zinc-900'
+          }`}
+        >
+          🔌 MCP
         </button>
       </div>
     </header>
