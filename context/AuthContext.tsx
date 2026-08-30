@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { safeParseJsonResponse } from '@/lib/api-helper';
 
 export interface UserSettings {
   routerUrl?: string;
@@ -47,13 +48,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const res = await fetch('/api/auth/me', { headers });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.user) {
-          setUser(data.user);
-        } else {
-          setUser(null);
-        }
+      const parsed = await safeParseJsonResponse(res);
+      const data = parsed.data || {};
+      if (parsed.ok && data.success && data.user) {
+        setUser(data.user);
       } else {
         setUser(null);
       }
@@ -79,17 +77,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         const res = await fetch('/api/auth/me', { headers });
-        if (res.ok) {
-          const data = await res.json();
-          if (!isCancelled) {
-            if (data.success && data.user) {
-              setUser(data.user);
-            } else {
-              setUser(null);
-            }
+        const parsed = await safeParseJsonResponse(res);
+        const data = parsed.data || {};
+        if (!isCancelled) {
+          if (parsed.ok && data.success && data.user) {
+            setUser(data.user);
+          } else {
+            setUser(null);
           }
-        } else {
-          if (!isCancelled) setUser(null);
         }
       } catch {
         if (!isCancelled) setUser(null);
@@ -112,9 +107,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
+      const parsed = await safeParseJsonResponse(res);
+      const data = parsed.data || {};
 
-      if (data.success && data.user) {
+      if (parsed.ok && data.success && data.user) {
         setUser(data.user);
         setToken(data.token);
         if (typeof window !== 'undefined') {
@@ -144,9 +140,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, name, password }),
       });
-      const data = await res.json();
+      const parsed = await safeParseJsonResponse(res);
+      const data = parsed.data || {};
 
-      if (data.success && data.user) {
+      if (parsed.ok && data.success && data.user) {
         setUser(data.user);
         setToken(data.token);
         if (typeof window !== 'undefined') {
@@ -188,8 +185,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ settings: newSettings }),
       });
 
-      const data = await res.json();
-      if (data.success) {
+      const parsed = await safeParseJsonResponse(res);
+      const data = parsed.data || {};
+      if (parsed.ok && data.success) {
         if (user) {
           setUser({
             ...user,

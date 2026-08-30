@@ -1,5 +1,7 @@
 'use client';
 
+import { safeParseJsonResponse } from '@/lib/api-helper';
+
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ResponsiveContainer,
@@ -80,7 +82,8 @@ export function SwarmDriftMonitor({ onCalibrationComplete }: SwarmDriftMonitorPr
         : '/api/swarm/drift-monitor';
 
       const res = await fetch(url);
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
 
       if (json.success && json.data) {
         setMetrics(json.data);
@@ -136,7 +139,8 @@ export function SwarmDriftMonitor({ onCalibrationComplete }: SwarmDriftMonitorPr
           autoCalibrationEnabled: autoEnabled !== undefined ? autoEnabled : autoTriggerEnabled,
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setMetrics(json.data);
         setThresholdInput(newThreshold);
@@ -168,7 +172,8 @@ export function SwarmDriftMonitor({ onCalibrationComplete }: SwarmDriftMonitorPr
           threshold: thresholdInput,
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setMetrics(json.data);
         setActiveCalibrationEvent(json.event);
@@ -201,7 +206,8 @@ export function SwarmDriftMonitor({ onCalibrationComplete }: SwarmDriftMonitorPr
           scenario,
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setMetrics(json.data);
         if (json.autoCalibrated && json.calibrationEvent) {

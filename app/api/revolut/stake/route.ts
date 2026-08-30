@@ -1,9 +1,10 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { calculateKellyStake } from '@/lib/revolut-service';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const { data: body } = await safeParseRequestBody(req);
     const { odds, confidence, bankrollRon, kellyFraction } = body;
 
     if (!odds || typeof odds !== 'number' || odds <= 1.0) {

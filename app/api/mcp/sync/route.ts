@@ -1,3 +1,4 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { saveMcpSync, getMcpSyncLogs } from '@/lib/db';
 
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const { data: body } = await safeParseRequestBody(req);
     
     // We expect MCP payloads or standard webhooks from local Git/VSCode
     const agentId = body.agentId || body.sender || 'Local MCP Copilot';

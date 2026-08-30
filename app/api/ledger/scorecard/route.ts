@@ -1,8 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
 import { getAgentScorecards, getAgentDecisions } from '@/lib/db';
+import { activeMonitorAndVerifyScores } from '@/lib/gemma-ledger';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    // Run active monitoring engine safely (non-blocking)
+    activeMonitorAndVerifyScores().catch((monErr) => {
+      console.warn('Non-fatal active monitor check on scorecard fetch:', monErr);
+    });
+
     const scorecards = await getAgentScorecards();
     const allDecisions = await getAgentDecisions({ limit: 500 });
 

@@ -23,12 +23,21 @@ export function Navbar({
   onSelectTab,
   routerStatus,
   pingMs,
+  model,
   routerUrl,
   historyCount,
   onOpenSettings,
   onOpenHistory,
+  onRefreshHealth,
   onOpenAuth,
 }: NavbarProps) {
+  const [currentDate, setCurrentDate] = useState('');
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setCurrentDate(new Date().toLocaleDateString('ro-RO', { day: '2-digit', month: 'short', year: 'numeric' }));
+    });
+  }, []);
   const { user, logout } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [accuracyStats, setAccuracyStats] = useState<{ winRate: number; errorRate: number } | null>(null);
@@ -250,7 +259,7 @@ export function Navbar({
           {/* Live Temporal Calibration Badge */}
           <div className="hidden xl:flex items-center gap-1.5 bg-zinc-900 px-2.5 py-1.5 rounded-lg border border-zinc-800 text-[11px] font-mono text-zinc-300">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>{new Date().toLocaleDateString('ro-RO', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+            <span>{currentDate}</span>
             <span className="text-[10px] text-amber-400 font-bold">• 2026/2027</span>
           </div>
 

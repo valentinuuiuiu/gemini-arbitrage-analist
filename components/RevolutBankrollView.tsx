@@ -1,5 +1,7 @@
 'use client';
 
+import { safeParseJsonResponse } from '@/lib/api-helper';
+
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   BankrollVault,
@@ -143,9 +145,9 @@ export function RevolutBankrollView() {
     setLoading(true);
     try {
       const [cfgRes, vltRes, txRes] = await Promise.all([
-        fetch('/api/revolut/config').then((r) => r.json()),
-        fetch('/api/revolut/vaults').then((r) => r.json()),
-        fetch('/api/revolut/transaction?limit=25').then((r) => r.json()),
+        fetch('/api/revolut/config').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}),
+        fetch('/api/revolut/vaults').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}),
+        fetch('/api/revolut/transaction?limit=25').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}),
       ]);
 
       if (cfgRes.success && cfgRes.config) {
@@ -194,7 +196,7 @@ export function RevolutBankrollView() {
   const handleRunDiagnostic = async () => {
     setDiagnosticLoading(true);
     try {
-      const res = await fetch('/api/ledger/diagnostic', { method: 'POST' }).then((r) => r.json());
+      const res = await fetch('/api/ledger/diagnostic', { method: 'POST' }).then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {});
       if (res.success && res.report) {
         setDiagnosticResult(res.report);
         setStatusMessage({
@@ -221,7 +223,7 @@ export function RevolutBankrollView() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(configForm),
-      }).then((r) => r.json());
+      }).then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {});
 
       if (res.success && res.config) {
         setConfig(res.config);
@@ -261,7 +263,7 @@ export function RevolutBankrollView() {
           matchTitle: stakeForm.matchTitle,
           ticketId: stakeForm.ticketId || undefined,
         }),
-      }).then((r) => r.json());
+      }).then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {});
 
       if (res.success) {
         setShowStakeModal(false);
@@ -299,7 +301,7 @@ export function RevolutBankrollView() {
           fromVaultId: lockForm.fromVaultId,
           amountRon: Number(lockForm.amountRon),
         }),
-      }).then((r) => r.json());
+      }).then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {});
 
       if (res.success) {
         setShowLockModal(false);

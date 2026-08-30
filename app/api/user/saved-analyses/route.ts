@@ -1,3 +1,4 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUserFromRequest } from '@/lib/auth';
 import { getUserSavedAnalyses, saveUserAnalysis, deleteUserAnalysis } from '@/lib/db';
@@ -29,7 +30,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Neautorizat' }, { status: 401 });
     }
 
-    const { request, result } = await req.json();
+    const { data: _jsonBody } = await safeParseRequestBody(req);
+    const { request, result } = _jsonBody || {};
     if (!request || !result) {
       return NextResponse.json(
         { success: false, error: 'Date de analiză incomplete' },

@@ -1,3 +1,4 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getAgentDecisions,
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const { data: body } = await safeParseRequestBody(req);
 
     if (body.action === 'settle') {
       const { id, status, actualResult, gemmaFeedback } = body;

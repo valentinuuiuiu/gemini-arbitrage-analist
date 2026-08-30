@@ -1,0 +1,38 @@
+{
+  "FCSB": {
+    "last5": ["W", "W", "D", "W", "L"],
+    "goalsScored": 9,
+    "goalsConceded": 3,
+    "xG_home": 1.85,
+    "xG_away": 1.15,
+    "avgCorners": 6.2,
+    "avgCards": 2.1
+  },
+  "CFR Cluj": {
+    "last5": ["W", "D", "W", "D", "W"],
+    "goalsScored": 7,
+    "goalsConceded": 2,
+    "xG_home": 1.60,
+    "xG_away": 1.25,
+    "avgCorners": 5.4,
+    "avgCards": 2.4
+  },
+  "Rapid București": {
+    "last5": ["D", "D", "W", "L", "W"],
+    "goalsScored": 6,
+    "goalsConceded": 5,
+    "xG_home": 1.70,
+    "xG_away": 1.05,
+    "avgCorners": 5.8,
+    "avgCards": 2.8
+  },
+  "Universitatea Craiova": {
+    "last5": ["W", "L", "W", "D", "W"],
+    "goalsScored": 8,
+    "goalsConceded": 4,
+    "xG_home": 1.75,
+    "xG_away": 1.20,
+    "avgCorners": 6.0,
+    "avgCards": 2.3
+  }
+}

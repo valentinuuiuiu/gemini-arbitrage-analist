@@ -168,9 +168,16 @@ export async function callSportsAI(
 
     clearTimeout(timeoutId);
 
+    const resText = await response.text().catch(() => '');
     if (response.ok) {
-      const data = await response.json();
-      const content = data.choices?.[0]?.message?.content;
+      let data: any;
+      try {
+        data = JSON.parse(resText);
+      } catch (parseErr) {
+        console.error(`Captured non-JSON payload from 9router (status ${response.status}):`, resText.slice(0, 300), parseErr);
+        throw new Error(`9router response is not valid JSON (status ${response.status}): ${resText.slice(0, 150)}`);
+      }
+      const content = data?.choices?.[0]?.message?.content;
       if (!content) {
         throw new Error('9router a returnat un răspuns fără conținut.');
       }
@@ -178,8 +185,8 @@ export async function callSportsAI(
       verdict.modelUsed = `9router (${model})`;
       return { result: verdict, source: `9router (${routerUrl})` };
     } else {
-      const errBody = await response.text().catch(() => '');
-      routerError = `HTTP ${response.status}: ${errBody.slice(0, 200)}`;
+      console.error(`9router POST error status ${response.status}:`, resText.slice(0, 300));
+      routerError = `HTTP ${response.status}: ${resText.slice(0, 200) || 'Internal Server Error'}`;
     }
   } catch (err: unknown) {
     routerError = (err as Error).message || 'Eroare de conexiune la 9router';
@@ -253,7 +260,8 @@ export async function checkRouterHealth(customUrl?: string, apiKey?: string): Pr
     const pingMs = Date.now() - start;
 
     if (res.ok) {
-      const data = await res.json().catch(() => ({}));
+      const parsed = await safeParseJsonResponse(res);
+      const data = parsed.data || {};
       const models = Array.isArray(data.data) ? data.data.map((m: { id: string }) => m.id) : [];
       return {
         status: 'online',

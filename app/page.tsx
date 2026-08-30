@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useState, useCallback } from 'react';
+import { safeParseJsonResponse } from '@/lib/api-helper';
 import { useSearchParams } from 'next/navigation';
 import { AnalyzeRequest, AnalysisVerdict, SavedAnalysis } from '@/types/analysis';
 import { Navbar } from '@/components/Navbar';
@@ -115,11 +116,10 @@ function DashboardContent() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const res = await fetch('/api/user/saved-analyses', { headers });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.analyses)) {
-          setSavedAnalyses(data.analyses);
-        }
+      const parsed = await safeParseJsonResponse(res);
+      const data = parsed.data || {};
+      if (parsed.ok && data.success && Array.isArray(data.analyses)) {
+        setSavedAnalyses(data.analyses);
       }
     } catch {
       // ignore
@@ -135,11 +135,10 @@ function DashboardContent() {
         const headers: Record<string, string> = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
         const res = await fetch('/api/user/saved-analyses', { headers });
-        if (res.ok && !isCancelled) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.analyses)) {
-            setSavedAnalyses(data.analyses);
-          }
+        const parsed = await safeParseJsonResponse(res);
+        const data = parsed.data || {};
+        if (parsed.ok && !isCancelled && data.success && Array.isArray(data.analyses)) {
+          setSavedAnalyses(data.analyses);
         }
       } catch {
         // ignore
@@ -165,8 +164,9 @@ function DashboardContent() {
           apiKey: keyToTest || apiKey,
         }),
       });
-      const data = await res.json();
-      if (data.status === 'online') {
+      const parsed = await safeParseJsonResponse(res);
+      const data = parsed.data || {};
+      if (parsed.ok && data.status === 'online') {
         setRouterStatus('online');
         setPingMs(data.pingMs);
         return data;
@@ -189,10 +189,11 @@ function DashboardContent() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: routerUrl, apiKey }),
     })
-      .then((res) => res.json())
-      .then((data) => {
+      .then((res) => safeParseJsonResponse(res))
+      .then((parsed) => {
         if (!isMounted) return;
-        if (data.status === 'online') {
+        const data = parsed.data || {};
+        if (parsed.ok && data.status === 'online') {
           setRouterStatus('online');
           setPingMs(data.pingMs);
         } else {
@@ -248,12 +249,13 @@ function DashboardContent() {
         }),
       });
 
-      const json = await res.json();
+      const parsed = await safeParseJsonResponse(res);
+      const json = parsed.data || {};
 
-      if (json.success && json.data) {
+      if (parsed.ok && json.success && json.data) {
         setCurrentResult(json.data);
       } else {
-        setErrorMsg(json.error || 'A apărut o eroare la generarea analizei.');
+        setErrorMsg(json.error || parsed.error || 'A apărut o eroare la generarea analizei.');
         if (json.rawError) {
           setRawError(json.rawError);
         }

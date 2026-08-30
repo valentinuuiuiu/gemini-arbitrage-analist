@@ -1,3 +1,4 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getAccuracyStats,
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const { data: body } = await safeParseRequestBody(req);
     const { action, id, status, actualResult, outcome } = body;
 
     if (action === 'update_status') {

@@ -2,6 +2,7 @@
 let msgCounter = 0;
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { safeParseJsonResponse } from '@/lib/api-helper';
 import {
   OrchestratorMessage,
   OrchestratorMatch,
@@ -147,9 +148,10 @@ export function SwarmOrchestratorView({
         }),
       });
 
-      const data = await res.json();
+      const parsed = await safeParseJsonResponse(res);
+      const data = parsed.data || {};
 
-      if (data.success) {
+      if (parsed.ok && data.success) {
         const assistantMsgId = `orch-${++msgCounter}`;
         const assistantMsg: OrchestratorMessage = {
           id: assistantMsgId,

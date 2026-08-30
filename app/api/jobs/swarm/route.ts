@@ -1,3 +1,4 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { getLongJobById, getRecentLongJobs } from '@/lib/db';
 import { startBackgroundSwarmJob } from '@/lib/swarm-runner';
@@ -28,14 +29,15 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const jobType = body.type || 'DAILY_TICKETS_GENERATION';
+    const { data: body } = await safeParseRequestBody<any>(req);
+    const b = body || {};
+    const jobType = b.type || 'DAILY_TICKETS_GENERATION';
 
     const job = await startBackgroundSwarmJob(jobType, {
-      title: body.title,
-      targetLeague: body.targetLeague,
-      targetDate: body.targetDate,
-      customRouterConfig: body.customRouterConfig,
+      title: b.title,
+      targetLeague: b.targetLeague,
+      targetDate: b.targetDate,
+      customRouterConfig: b.customRouterConfig,
     });
 
     return NextResponse.json({

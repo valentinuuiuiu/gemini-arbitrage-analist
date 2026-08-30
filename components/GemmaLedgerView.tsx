@@ -1,5 +1,7 @@
 'use client';
 
+import { safeParseJsonResponse } from '@/lib/api-helper';
+
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   AgentDecisionRecord,
@@ -116,10 +118,10 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
   const loadLedgerData = useCallback(async () => {
     try {
       const [scorecardRes, decisionsRes, directivesRes, ticketsRes] = await Promise.all([
-        fetch('/api/ledger/scorecard').then((r) => r.json()),
-        fetch('/api/ledger/decisions?limit=300').then((r) => r.json()),
-        fetch('/api/ledger/directives').then((r) => r.json()),
-        fetch('/api/tickets/daily').then((r) => r.json()).catch(() => ({ success: false })),
+        fetch('/api/ledger/scorecard').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}),
+        fetch('/api/ledger/decisions?limit=300').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}),
+        fetch('/api/ledger/directives').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}),
+        fetch('/api/tickets/daily').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}).catch(() => ({ success: false })),
       ]);
 
       if (scorecardRes.success && scorecardRes.data) {
@@ -152,10 +154,10 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
     const runFetch = async () => {
       try {
         const [scorecardRes, decisionsRes, directivesRes, ticketsRes] = await Promise.all([
-          fetch('/api/ledger/scorecard').then((r) => r.json()),
-          fetch('/api/ledger/decisions?limit=300').then((r) => r.json()),
-          fetch('/api/ledger/directives').then((r) => r.json()),
-          fetch('/api/tickets/daily').then((r) => r.json()).catch(() => ({ success: false })),
+          fetch('/api/ledger/scorecard').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}),
+          fetch('/api/ledger/decisions?limit=300').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}),
+          fetch('/api/ledger/directives').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}),
+          fetch('/api/tickets/daily').then((r) => safeParseJsonResponse(r)).then((_parsed) => _parsed.data || {}).catch(() => ({ success: false })),
         ]);
 
         if (!isCancelled) {
@@ -209,7 +211,8 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
         }),
       });
 
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success) {
         setActionNotice(`Decizia a fost marcată ca ${status === 'WIN' ? 'CÂȘTIGĂTOARE' : 'PIERDUTĂ'}.`);
         setTimeout(() => setActionNotice(null), 3500);
@@ -229,7 +232,8 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete', id }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success) {
         setActionNotice('Decizie ștearsă din registru.');
         setTimeout(() => setActionNotice(null), 3000);
@@ -248,7 +252,8 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setAuditResult(json.data);
         setActionNotice('Auditul Gemma-Ledger a fost executat! Directivele au fost actualizate și propagate la toți agenții.');
@@ -274,7 +279,8 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
           isActive: !currentStatus,
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success) {
         loadLedgerData();
       }
@@ -291,7 +297,8 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete', id }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success) {
         loadLedgerData();
       }
@@ -318,7 +325,8 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
           isActive: true,
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success) {
         setShowAddDirectiveModal(false);
         setNewDirectiveTitle('');
@@ -353,7 +361,8 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
           ],
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success) {
         setActionNotice(`Scor real înregistrat pentru ${syncMatchTitle}: ${json.message}`);
         setTimeout(() => setActionNotice(null), 4000);
@@ -374,7 +383,8 @@ export function GemmaLedgerView({ onAnalyzeMatch }: GemmaLedgerViewProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ticketId, status }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success) {
         setActionNotice(`Biletul ${ticketId} a fost actualizat ca ${status}.`);
         setTimeout(() => setActionNotice(null), 3000);

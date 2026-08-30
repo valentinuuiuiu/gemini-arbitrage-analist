@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { safeParseRequestBody } from '@/lib/api-helper';
+import { NextRequest, NextResponse } from "next/server";
 import {
   computeRealTimeDriftMetrics,
   executeAutoCalibrationSequence,
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const { data: body } = await safeParseRequestBody(req);
     const action = body.action || 'trigger_calibration';
 
     if (action === 'update_config') {

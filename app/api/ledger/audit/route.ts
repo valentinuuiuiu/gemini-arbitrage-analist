@@ -1,10 +1,12 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { runGemmaLedgerSelfCorrectionAudit } from '@/lib/gemma-ledger';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const report = await runGemmaLedgerSelfCorrectionAudit(body.customRouterConfig);
+    const { data: body } = await safeParseRequestBody<any>(req);
+    const b = body || {};
+    const report = await runGemmaLedgerSelfCorrectionAudit(b.customRouterConfig);
 
     return NextResponse.json({
       success: true,

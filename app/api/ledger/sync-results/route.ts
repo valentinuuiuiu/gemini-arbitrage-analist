@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { syncAndSettleMatchScores } from '@/lib/gemma-ledger';
+import { syncAndSettleMatchScores, activeMonitorAndVerifyScores } from '@/lib/gemma-ledger';
 import { settleDailyTicket } from '@/lib/db';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      body = {};
+    }
 
     if (body.ticketId && body.status) {
       await settleDailyTicket(body.ticketId, body.status);
@@ -23,7 +30,10 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Default quick sync of 28 August matches
+    // Run active monitoring engine across all pending matches
+    const activeMonitorResult = await activeMonitorAndVerifyScores();
+
+    // Default quick sync of recent matches
     const defaultSync = await syncAndSettleMatchScores([
       {
         matchTitle: 'FCSB vs FC Hermannstadt',
@@ -43,8 +53,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: defaultSync,
-      message: 'Rezultatele meciurilor de ieri și de astăzi au fost sincronizate cu succes în Gemma-Ledger.',
+      data: {
+        defaultSync,
+        activeMonitor: activeMonitorResult,
+      },
+      message: `Gemma-Ledger monitorizare activă: Sincronizat ${activeMonitorResult.newlySettledCount} meciuri în mod real-time cu scorurile verificate.`,
     });
   } catch (error: unknown) {
     return NextResponse.json(

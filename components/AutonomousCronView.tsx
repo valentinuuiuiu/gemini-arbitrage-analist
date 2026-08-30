@@ -1,5 +1,7 @@
 'use client';
 
+import { safeParseJsonResponse } from '@/lib/api-helper';
+
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   AutonomousCronConfig,
@@ -53,7 +55,8 @@ export function AutonomousCronView() {
   const fetchAutonomousState = useCallback(async () => {
     try {
       const res = await fetch('/api/cron/autonomous');
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setConfig(json.data.config);
         setRecentLogs(json.data.recentLogs || []);
@@ -78,7 +81,8 @@ export function AutonomousCronView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'trigger_cycle' }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setSuccessMsg(json.message || 'Ciclu autonom finalizat cu succes!');
         setConfig(json.data.config);
@@ -102,7 +106,8 @@ export function AutonomousCronView() {
     const run = async () => {
       try {
         const res = await fetch('/api/cron/autonomous');
-        const json = await res.json();
+        const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
         if (isMounted && json.success && json.data) {
           setConfig(json.data.config);
           setRecentLogs(json.data.recentLogs || []);
@@ -155,7 +160,8 @@ export function AutonomousCronView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'fast_simulation', matchesCount }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setSuccessMsg('Simulare finalizată! Rata de succes și scorul Brier au fost calibrate prin fapte reale.');
         setSimulationResult(json.data.simulation);
@@ -184,7 +190,8 @@ export function AutonomousCronView() {
           configUpdate: { isActive: newActiveState },
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setConfig(json.data.config);
         setSuccessMsg(`Auto-Pilot a fost ${newActiveState ? 'ACTIVAT' : 'DEZACTIVAT'}.`);
@@ -204,7 +211,8 @@ export function AutonomousCronView() {
           configUpdate: updates,
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setConfig(json.data.config);
         setShowSettingsModal(false);

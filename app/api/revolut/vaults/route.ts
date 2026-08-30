@@ -1,3 +1,4 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { getBankrollVaults, updateBankrollVault } from '@/lib/db';
 
@@ -31,7 +32,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const { data: body } = await safeParseRequestBody(req);
     const { vaultId, ...updates } = body;
 
     if (!vaultId) {

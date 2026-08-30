@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUserFromRequest } from '@/lib/auth';
 import { updateUserSettings } from '@/lib/db';
+import { safeParseRequestBody } from '@/lib/api-helper';
 
 export async function GET(req: NextRequest) {
   try {
@@ -31,8 +32,8 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    await updateUserSettings(user.id, body.settings || body);
+    const { data: body } = await safeParseRequestBody(req);
+    await updateUserSettings(user.id, body?.settings || body || {});
 
     return NextResponse.json({
       success: true,

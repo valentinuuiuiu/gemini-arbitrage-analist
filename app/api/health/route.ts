@@ -1,3 +1,4 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRouterHealth } from '@/lib/router';
 
@@ -11,8 +12,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const health = await checkRouterHealth(body.url, body.apiKey);
+    const { data: body } = await safeParseRequestBody<any>(req);
+    const b = body || {};
+    const health = await checkRouterHealth(b.url, b.apiKey);
     return NextResponse.json(health);
   } catch (error: unknown) {
     return NextResponse.json(

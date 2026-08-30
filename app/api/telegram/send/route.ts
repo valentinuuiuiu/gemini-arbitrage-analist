@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { safeParseJsonResponse, safeParseRequestBody } from '@/lib/api-helper';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { token, chatId, text, webhookUrl, matchTitle, recommendation, odds, bookmaker, confidence, xG, rationale } = body;
+    const { data: body, error: reqErr } = await safeParseRequestBody(req);
+    if (reqErr || !body) {
+      return NextResponse.json({ success: false, error: reqErr || 'Payload JSON invalid.' }, { status: 400 });
+    }
 
+    const { token, chatId, text, webhookUrl, matchTitle, recommendation, odds, bookmaker, confidence, xG, rationale } = body;
     const botToken = token || process.env.TELEGRAM_BOT_TOKEN;
     const targetChatId = chatId || process.env.TELEGRAM_CHAT_ID;
     const directWebhook = webhookUrl || process.env.TELEGRAM_WEBHOOK_URL;
@@ -45,10 +49,10 @@ export async function POST(req: NextRequest) {
         }),
       });
 
-      if (!webhookRes.ok) {
-        const errorText = await webhookRes.text().catch(() => 'Eroare necunoscută webhook');
+      const parsedWebhook = await safeParseJsonResponse(webhookRes);
+      if (!parsedWebhook.ok) {
         return NextResponse.json(
-          { success: false, error: `Webhook error (${webhookRes.status}): ${errorText}` },
+          { success: false, error: parsedWebhook.error || `Webhook error (${webhookRes.status})` },
           { status: 400 }
         );
       }
@@ -85,13 +89,12 @@ export async function POST(req: NextRequest) {
       }),
     });
 
-    const data = await response.json();
-
-    if (!response.ok || !data.ok) {
+    const parsedTg = await safeParseJsonResponse(response);
+    if (!parsedTg.ok || !parsedTg.data?.ok) {
       return NextResponse.json(
         {
           success: false,
-          error: data.description || 'Eroare la comunicarea cu API-ul Telegram.',
+          error: parsedTg.data?.description || parsedTg.error || 'Eroare la comunicarea cu API-ul Telegram.',
           previewText: messageText,
         },
         { status: 400 }
@@ -100,7 +103,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      result: data.result,
+      result: parsedTg.data.result,
       message: 'Trimis cu succes pe canalul / chat-ul Telegram!',
       mode: 'bot_api',
     });

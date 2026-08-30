@@ -260,10 +260,16 @@ export async function generateDailyTicketsService(
     });
 
     clearTimeout(timeoutId);
-
+    const resText = await response.text().catch(() => '');
     if (response.ok) {
-      const data = await response.json();
-      const content = data.choices?.[0]?.message?.content;
+      let data: any;
+      try {
+        data = JSON.parse(resText);
+      } catch (parseErr) {
+        console.error(`Captured non-JSON payload from 9router tickets generator (status ${response.status}):`, resText.slice(0, 300), parseErr);
+        data = null;
+      }
+      const content = data?.choices?.[0]?.message?.content;
       if (content) {
         const tickets = extractCleanTicketsJson(content, targetDate);
         tickets.forEach((t) => (t.generatedByModel = `9router (${model}) + NotebookLM Brain`));

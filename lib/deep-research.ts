@@ -89,30 +89,30 @@ export async function searchLiveFixturesWithGrounding(leagueName: string): Promi
   
   const prompt = `Ești un agent specializat în web scraping și date sportive de fotbal.
 Caută pe Google cele mai recente și viitoare meciuri oficiale programate pentru competiția "${leagueName}" (anul ${currentYear}, în jurul datei de ${currentDateStr} și săptămâna curentă).
-Fii foarte specific și include meciuri reale cu echipe reale (de exemplu pentru SuperLiga România: FCSB, CFR Cluj, Rapid, Dinamo, Universitatea Craiova, Universitatea Cluj, Farul Constanța, Oțelul Galați, Hermannstadt, Petrolul Ploiești, Sepsi OSK, UTA Arad, Poli Iași, FC Botoșani, Unirea Slobozia, Gloria Buzău).
+TREBUIE să folosești Google Search pentru a găsi PROGRAMUL REAL al meciurilor.
+Fii foarte specific și include EXCLUSIV meciuri reale cu echipe reale care urmează să se joace sau se joacă azi.
 
-Returnează EXCLUSIV un array JSON valid de meciuri viitoare, în acest format:
+Returnează EXCLUSIV un array JSON valid de meciuri viitoare, respectând EXACT acest format pentru fiecare obiect, dar completând cu DATE REALE:
 [
   {
     "id": "fix-1",
-    "home": "Nume Gazde",
-    "away": "Nume Oaspeți",
+    "home": "<Nume Echipă Gazdă Reală>",
+    "away": "<Nume Echipă Oaspete Reală>",
     "league": "${leagueName}",
-    "date": "2026-08-30 20:30",
-    "venue": "Nume Stadion / Oraș",
-    "round": "Etapa X",
-    "importanceTag": "Derby / Luptă Playoff / Meci Cheie",
-    "superbetOdds": { "home": "2.10", "draw": "3.30", "away": "3.60" },
-    "casaPariurilorOdds": { "home": "2.05", "draw": "3.35", "away": "3.65" },
-    "unibetOdds": { "home": "2.12", "draw": "3.25", "away": "3.55" }
+    "date": "<Data și ora reală a meciului>",
+    "venue": "<Stadionul real>",
+    "round": "<Etapa reală>",
+    "importanceTag": "<Scurtă descriere a meciului>",
+    "superbetOdds": { "home": "<Cota 1>", "draw": "<Cota X>", "away": "<Cota 2>" }
   }
-]`;
+]
+NU inventa meciuri. Dacă nu găsești meciuri sigure, returnează meciurile pe care le știi cu certitudine că se joacă din SuperLiga sau campionatul cerut.`;
 
   if (process.env.GEMINI_API_KEY) {
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const response = await ai.models.generateContent({
-        model: 'gemini-3.7-flash',
+        model: 'gemini-2.5-flash',
         contents: prompt,
         config: {
           tools: [{ googleSearch: {} }],
@@ -159,85 +159,76 @@ export async function executeMatchDeepResearch(params: {
   const { home, away, liga = 'SuperLiga România', date = new Date().toISOString().slice(0, 10) } = params;
   const now = new Date().toISOString();
 
-  const prompt = `Ești un Swarm de 5 Agenți AI de Elită specializați în Deep Research Sportiv de Fotbal, operând în România împotriva caselor de pariuri (Superbet, Casa Pariurilor, Unibet).
+  const prompt = `Ești un Swarm de 5 Agenți AI de Elită specializați în Deep Research Sportiv de Fotbal, operând în România.
 Efectuează o cercetare exhaustivă și în timp real pe Google pentru meciul:
 MECI: ${home} vs ${away}
 COMPETIȚIE: ${liga}
 DATA MECIULUI: ${date}
 
-SARCIINI CONCRETE PENTRU AGENȚI:
-1. [Agent Scraper & Data Retriever]: Caută ultimele 5 meciuri oficiale REALE ale echipei ${home} și ultimele 5 meciuri oficiale REALE ale echipei ${away} (scoruri exacte, adversari, date, competiție, dacă au fost victorii W, egaluri D sau înfrângeri L).
-2. [Agent H2H]: Caută ultimele 3-5 întâlniri directe dintre ${home} și ${away} cu scoruri exacte.
+SARCIINI CONCRETE PENTRU AGENȚI (FOLOSEȘTE GOOGLE SEARCH PENTRU DATE REALE, NU INVENTA NIMIC):
+1. [Agent Scraper & Data Retriever]: Caută ultimele 5 meciuri oficiale REALE ale echipei ${home} și ultimele 5 meciuri oficiale REALE ale echipei ${away}. Trebuie să fie meciuri jucate deja. (scoruri exacte, adversari, date, competiție).
+2. [Agent H2H]: Caută ultimele întâlniri directe (H2H) dintre ${home} și ${away} cu scoruri exacte.
 3. [Agent xG & Ofensivă]: Calculează media de goluri așteptate (xG) și forma de atac.
-4. [Agent Cornere & Flancuri]: Calculează numărul mediu de cornere câștigate și cedate pe meci și linia optimă.
-5. [Agent Cartonașe & Arbitraj]: Identifică arbitrul probabil/delegat, toleranța la faulturi și media de cartonașe.
-6. [Agent Odds & Bookmakers]: Caută și compară cotele live oferite de Superbet, Casa Pariurilor și Unibet pe piața 1X2 și speciale.
-7. [Agent Lot & Medical]: Caută absențele cheie, suspendările și accidentările recente ale ambelor cluburi.
+4. [Agent Cornere & Flancuri]: Calculează numărul mediu de cornere câștigate și cedate pe meci.
+5. [Agent Cartonașe & Arbitraj]: Identifică arbitrul probabil, toleranța la faulturi și media de cartonașe.
+6. [Agent Odds & Bookmakers]: Caută cotele live la Superbet, Casa Pariurilor și Unibet.
+7. [Agent Lot & Medical]: Caută absențele reale (accidentări/suspendări).
 
-Returnează RĂSPUNSUL EXCLUSIV ca un singur obiect JSON valid, conform acestei scheme:
+Returnează RĂSPUNSUL EXCLUSIV ca un singur obiect JSON valid. Aici este structura (între paranteze ascuțite < > îți explic ce să pui, TU TREBUIE SĂ PUI DATE REALE, NU TEXTUL DINTRE PARANTEZE):
 {
   "homeTeam": "${home}",
   "awayTeam": "${away}",
   "league": "${liga}",
   "matchDate": "${date}",
   "homeLast5": [
-    { "opponent": "Adversar 1", "score": "2-1", "result": "W", "date": "2026-08-22", "competition": "${liga}", "isHome": true },
-    { "opponent": "Adversar 2", "score": "1-1", "result": "D", "date": "2026-08-15", "competition": "${liga}", "isHome": false },
-    { "opponent": "Adversar 3", "score": "3-0", "result": "W", "date": "2026-08-08", "competition": "${liga}", "isHome": true },
-    { "opponent": "Adversar 4", "score": "0-1", "result": "L", "date": "2026-08-01", "competition": "${liga}", "isHome": false },
-    { "opponent": "Adversar 5", "score": "2-0", "result": "W", "date": "2026-07-25", "competition": "${liga}", "isHome": true }
+    { "opponent": "<Numele echipei adverse REALE>", "score": "<Scorul REAL (ex. 2-1)>", "result": "<W, D sau L>", "date": "<Data REALĂ>", "competition": "<Competiția REALĂ>", "isHome": <true sau false> }
   ],
   "awayLast5": [
-    { "opponent": "Adversar 1", "score": "0-0", "result": "D", "date": "2026-08-23", "competition": "${liga}", "isHome": false },
-    { "opponent": "Adversar 2", "score": "2-0", "result": "W", "date": "2026-08-16", "competition": "${liga}", "isHome": true },
-    { "opponent": "Adversar 3", "score": "1-2", "result": "L", "date": "2026-08-09", "competition": "${liga}", "isHome": false },
-    { "opponent": "Adversar 4", "score": "1-1", "result": "D", "date": "2026-08-02", "competition": "${liga}", "isHome": true },
-    { "opponent": "Adversar 5", "score": "0-1", "result": "L", "date": "2026-07-26", "competition": "${liga}", "isHome": false }
+    { "opponent": "<Numele echipei adverse REALE>", "score": "<Scorul REAL (ex. 1-1)>", "result": "<W, D sau L>", "date": "<Data REALĂ>", "competition": "<Competiția REALĂ>", "isHome": <true sau false> }
   ],
-  "homeFormString": "W-D-W-L-W",
-  "awayFormString": "D-W-L-D-L",
+  "homeFormString": "<Forma calculată, ex: W-D-L-W-W>",
+  "awayFormString": "<Forma calculată>",
   "h2hRecent": [
-    { "date": "2025-11-03", "homeTeam": "${home}", "awayTeam": "${away}", "score": "2-1", "winner": "${home}" },
-    { "date": "2025-05-18", "homeTeam": "${away}", "awayTeam": "${home}", "score": "1-1", "winner": "DRAW" },
-    { "date": "2024-12-08", "homeTeam": "${home}", "awayTeam": "${away}", "score": "1-0", "winner": "${home}" }
+    { "date": "<Data meci direct>", "homeTeam": "<Gazdă>", "awayTeam": "<Oaspete>", "score": "<Scor>", "winner": "<Câștigător>" }
   ],
-  "h2hSummary": "Rezumat clar al balanței H2H recente",
-  "homeXG": "1.85",
-  "awayXG": "1.15",
-  "injuriesAndSuspensions": "Detalii clare despre jucătorii indisponibili la ambele echipe",
+  "h2hSummary": "<Rezumat REAL al confruntărilor directe>",
+  "homeXG": "<xG REAL, ex: 1.45>",
+  "awayXG": "<xG REAL, ex: 1.10>",
+  "injuriesAndSuspensions": "<Date REALE despre accidentări/suspendări la ambele echipe>",
   "cornersAnalysis": {
-    "homeAvgCorners": 6.2,
-    "awayAvgCorners": 4.1,
-    "recommendedLine": "Peste 3.5 Cornere Gazde sau Peste 8.5 Total",
-    "tacticalNote": "Explicație tactică despre utilizarea flancurilor"
+    "homeAvgCorners": <Număr real, ex: 5.4>,
+    "awayAvgCorners": <Număr real, ex: 4.2>,
+    "recommendedLine": "<Linia recomandată>",
+    "tacticalNote": "<Analiza tactică reală>"
   },
   "cardsAnalysis": {
-    "refereeName": "Nume Arbitru",
-    "refereeAvgCards": 5.2,
-    "homeAvgCards": 2.4,
-    "awayAvgCards": 2.8,
-    "recommendedLine": "Peste 4.5 Cartonașe Galbene",
-    "tensionLevel": "high"
+    "refereeName": "<Nume arbitru REAL, dacă se știe, altfel Necunoscut>",
+    "refereeAvgCards": <Număr real>,
+    "homeAvgCards": <Număr real>,
+    "awayAvgCards": <Număr real>,
+    "recommendedLine": "<Recomandare cartonașe>",
+    "tensionLevel": "<low/medium/high/derby>"
   },
   "bookmakerOdds": {
-    "superbet": { "home": "2.10", "draw": "3.30", "away": "3.60", "margin": "4.2%" },
-    "casaPariurilor": { "home": "2.05", "draw": "3.35", "away": "3.70", "margin": "4.0%" },
-    "unibet": { "home": "2.15", "draw": "3.25", "away": "3.55", "margin": "3.8%" },
-    "bestOddsSummary": "Unde găsim cea mai bună cotă pentru fiecare selecție"
+    "superbet": { "home": "<Cota 1>", "draw": "<Cota X>", "away": "<Cota 2>", "margin": "<Marjă>" },
+    "casaPariurilor": { "home": "<Cota 1>", "draw": "<Cota X>", "away": "<Cota 2>", "margin": "<Marjă>" },
+    "unibet": { "home": "<Cota 1>", "draw": "<Cota X>", "away": "<Cota 2>", "margin": "<Marjă>" },
+    "bestOddsSummary": "<Rezumat cele mai bune cote>"
   },
   "keyFindings": [
-    "Descoperire cheie 1",
-    "Descoperire cheie 2",
-    "Descoperire cheie 3"
+    "<Concluzie reală 1>",
+    "<Concluzie reală 2>"
   ],
-  "sources": ["Google Search Grounding", "Superbet.ro", "CasaPariurilor.ro", "Unibet.ro", "Liga Profesionistă de Fotbal"]
-}`;
+  "sources": ["<Site REAL 1 găsit de Google>", "<Site REAL 2 găsit de Google>"]
+}
+
+ESTE EXTREM DE IMPORTANT SĂ CAUȚI PE INTERNET. NU INVENTA ADVERSARI, SCORURI SAU DATE. DACA NU GĂSEȘTI, SCRIE 'Informație indisponibilă' SAU LASĂ GOL, NU PUNE 'Adversar 1'.`;
 
   if (process.env.GEMINI_API_KEY) {
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const response = await ai.models.generateContent({
-        model: 'gemini-3.7-flash',
+        model: 'gemini-2.5-flash',
         contents: prompt,
         config: {
           tools: [{ googleSearch: {} }],

@@ -1,5 +1,7 @@
 'use client';
 
+import { safeParseJsonResponse } from '@/lib/api-helper';
+
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { LongJob, JobLog } from '@/types/analysis';
 import {
@@ -30,7 +32,8 @@ export function SwarmJobsView({ onTicketsGenerated }: { onTicketsGenerated?: () 
     const runFetch = async () => {
       try {
         const res = await fetch('/api/jobs/swarm?limit=8');
-        const json = await res.json();
+        const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
         if (!isCancelled && json.success && Array.isArray(json.data)) {
           setJobs(json.data);
           if (json.data.length > 0) {
@@ -55,7 +58,8 @@ export function SwarmJobsView({ onTicketsGenerated }: { onTicketsGenerated?: () 
       pollTimerRef.current = setTimeout(async () => {
         try {
           const res = await fetch(`/api/jobs/swarm?id=${activeJob.id}`);
-          const json = await res.json();
+          const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
           if (json.success && json.data) {
             setActiveJob(json.data);
             setJobs((prev) => prev.map((j) => (j.id === json.data.id ? json.data : j)));
@@ -93,7 +97,8 @@ export function SwarmJobsView({ onTicketsGenerated }: { onTicketsGenerated?: () 
         }),
       });
 
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setActiveJob(json.data);
         setJobs((prev) => [json.data, ...prev]);

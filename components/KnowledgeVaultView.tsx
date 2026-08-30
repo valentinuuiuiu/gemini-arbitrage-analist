@@ -1,5 +1,7 @@
 'use client';
 
+import { safeParseJsonResponse } from '@/lib/api-helper';
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { KnowledgeDoc } from '@/types/analysis';
 import {
@@ -41,7 +43,8 @@ export function KnowledgeVaultView() {
       setIsLoading(true);
       try {
         const res = await fetch('/api/knowledge');
-        const json = await res.json();
+        const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
         if (!isCancelled && json.success && Array.isArray(json.data)) {
           setDocs(json.data);
         }
@@ -124,7 +127,8 @@ export function KnowledgeVaultView() {
         }),
       });
 
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setDocs((prev) => [json.data, ...prev]);
         setIsAddModalOpen(false);

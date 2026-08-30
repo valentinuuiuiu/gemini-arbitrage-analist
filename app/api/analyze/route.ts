@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AnalyzeRequest } from '@/types/analysis';
 import { callSportsAI } from '@/lib/router';
-import { generateCacheKey, generateMatchCacheKey } from '@/lib/cache-key';
+import { generateMatchCacheKey } from '@/lib/cache-key';
 import { getMatchFromCache, saveMatchToCache } from '@/lib/db';
 import { recordMatchDecisionsInLedger } from '@/lib/gemma-ledger';
+import { ensureValidatedAnalysis } from '@/lib/data-validator';
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,12 +45,20 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Cache miss: Initiate Swarm AI request via 9router Gateway / Fallback
-    const { result, source } = await callSportsAI(body, body.customRouterConfig);
+    const { result: rawResult, source: rawSource } = await callSportsAI(body, body.customRouterConfig);
 
-    // 4. Store generated result in SQLite database to prevent redundant calls
+    // 4. Run strict data validation & schema checks. If missing team/date info, automatically re-queries real-time tools
+    const { result, source, reQueried, validation } = await ensureValidatedAnalysis(
+      body,
+      rawResult,
+      rawSource,
+      body.customRouterConfig
+    );
+
+    // 5. Store validated result in SQLite database
     await saveMatchToCache(cacheKey, body, result, source);
 
-    // 5. Automatically record each agent's decision in Gemma-Ledger for real-time accountability & audit
+    // 6. Automatically record each agent's decision in Gemma-Ledger for real-time accountability & audit
     try {
       await recordMatchDecisionsInLedger(body, result);
     } catch (ledgerErr) {
@@ -60,6 +69,8 @@ export async function POST(req: NextRequest) {
       success: true,
       data: result,
       source,
+      reQueried,
+      validation,
       fromCache: false,
       cacheKey,
       hitCount: 1,

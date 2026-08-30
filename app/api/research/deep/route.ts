@@ -1,9 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
 import { executeMatchDeepResearch } from '@/lib/deep-research';
+import { safeParseRequestBody } from '@/lib/api-helper';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const { data: body, error: reqErr } = await safeParseRequestBody<any>(req);
+    if (reqErr || !body) {
+      return NextResponse.json({ success: false, error: reqErr || 'Payload JSON invalid.' }, { status: 400 });
+    }
     const { home, away, liga, date } = body;
 
     if (!home || !away) {

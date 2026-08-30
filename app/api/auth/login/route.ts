@@ -1,3 +1,4 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { findUserByEmail } from '@/lib/db';
@@ -5,7 +6,8 @@ import { signAuthToken } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, password } = await req.json();
+    const { data: _jsonBody } = await safeParseRequestBody(req);
+    const { email, password } = _jsonBody || {};
 
     if (!email || !password) {
       return NextResponse.json(

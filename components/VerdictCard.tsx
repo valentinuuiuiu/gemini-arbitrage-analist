@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AnalysisVerdict, AnalyzeRequest } from '@/types/analysis';
 import { formatAnalysisToMarkdown } from '@/lib/data';
 import {
@@ -37,18 +37,25 @@ export function VerdictCard({ request, verdict, onSave, isSaved, onReAnalyze, on
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
   const [showTelegramModal, setShowTelegramModal] = useState(false);
-  const [telegramMode, setTelegramMode] = useState<'webhook' | 'bot'>(() =>
-    typeof window !== 'undefined' && localStorage.getItem('swarm_tg_mode') === 'webhook' ? 'webhook' : 'webhook'
-  );
-  const [telegramWebhook, setTelegramWebhook] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('swarm_tg_webhook') || '' : ''
-  );
-  const [telegramToken, setTelegramToken] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('swarm_tg_token') || '' : ''
-  );
-  const [telegramChatId, setTelegramChatId] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('swarm_tg_chat') || '' : ''
-  );
+  const [telegramMode, setTelegramMode] = useState<'webhook' | 'bot'>('webhook');
+  const [telegramWebhook, setTelegramWebhook] = useState('');
+  const [telegramToken, setTelegramToken] = useState('');
+  const [telegramChatId, setTelegramChatId] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      queueMicrotask(() => {
+        const mode = localStorage.getItem('swarm_tg_mode');
+        if (mode === 'bot') setTelegramMode('bot');
+        const webhook = localStorage.getItem('swarm_tg_webhook');
+        if (webhook) setTelegramWebhook(webhook);
+        const token = localStorage.getItem('swarm_tg_token');
+        if (token) setTelegramToken(token);
+        const chat = localStorage.getItem('swarm_tg_chat');
+        if (chat) setTelegramChatId(chat);
+      });
+    }
+  }, []);
   const [isSendingTelegram, setIsSendingTelegram] = useState(false);
   const [telegramStatus, setTelegramStatus] = useState<{ success: boolean; msg: string } | null>(null);
 

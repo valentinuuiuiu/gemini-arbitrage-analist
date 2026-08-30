@@ -1,3 +1,4 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDailyTickets } from '@/lib/db';
 import { generateDailyTicketsService } from '@/lib/tickets-generator';
@@ -38,10 +39,11 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const dateParam = body.date || new Date().toISOString().slice(0, 10);
+    const { data: body } = await safeParseRequestBody<any>(req);
+    const b = body || {};
+    const dateParam = b.date || new Date().toISOString().slice(0, 10);
 
-    const tickets = await generateDailyTicketsService(dateParam, body.customRouterConfig);
+    const tickets = await generateDailyTicketsService(dateParam, b.customRouterConfig);
 
     return NextResponse.json({
       success: true,

@@ -1,10 +1,12 @@
+import { safeParseRequestBody } from '@/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { createUser } from '@/lib/db';
 import { signAuthToken } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, name, password } = await req.json();
+    const { data: _jsonBody } = await safeParseRequestBody(req);
+    const { email, name, password } = _jsonBody || {};
 
     if (!email || !email.includes('@')) {
       return NextResponse.json(

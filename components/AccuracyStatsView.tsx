@@ -1,5 +1,7 @@
 'use client';
 
+import { safeParseJsonResponse } from '@/lib/api-helper';
+
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ResponsiveContainer,
@@ -70,7 +72,8 @@ export function AccuracyStatsView({ onRefreshTrigger }: AccuracyStatsViewProps) 
     setIsLoading(true);
     try {
       const res = await fetch('/api/stats/accuracy');
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setStats(json.data);
       }
@@ -86,7 +89,8 @@ export function AccuracyStatsView({ onRefreshTrigger }: AccuracyStatsViewProps) 
     const runFetch = async () => {
       try {
         const res = await fetch('/api/stats/accuracy');
-        const json = await res.json();
+        const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
         if (!isCancelled && json.success && json.data) {
           setStats(json.data);
         }
@@ -118,7 +122,8 @@ export function AccuracyStatsView({ onRefreshTrigger }: AccuracyStatsViewProps) 
           status: newStat,
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setStats(json.data);
         if (onRefreshTrigger) onRefreshTrigger();
@@ -155,7 +160,8 @@ export function AccuracyStatsView({ onRefreshTrigger }: AccuracyStatsViewProps) 
           },
         }),
       });
-      const json = await res.json();
+      const _parsed = await safeParseJsonResponse(res);
+      const json = _parsed.data || {};
       if (json.success && json.data) {
         setStats(json.data);
         setShowAddModal(false);

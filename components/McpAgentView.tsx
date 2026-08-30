@@ -53,7 +53,15 @@ export default function McpAgentView() {
     };
   }, []);
 
-  const mcpWebhookUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/mcp/sync` : '';
+  const [mcpWebhookUrl, setMcpWebhookUrl] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      queueMicrotask(() => {
+        setMcpWebhookUrl(`${window.location.origin}/api/mcp/sync`);
+      });
+    }
+  }, []);
   const exampleCurl = `curl -X POST ${mcpWebhookUrl} \\
   -H "Content-Type: application/json" \\
   -d '{"agentId": "VSCode MCP", "commitMessage": "Update core logic", "diffContent": "+ added new features"}'`;

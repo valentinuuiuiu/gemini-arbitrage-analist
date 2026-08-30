@@ -19,7 +19,13 @@ import {
 
 export function DailyTicketsView() {
   const [tickets, setTickets] = useState<DailyTicket[]>([]);
-  const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [selectedDate, setSelectedDate] = useState<string>('');
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setSelectedDate(new Date().toISOString().slice(0, 10));
+    });
+  }, []);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

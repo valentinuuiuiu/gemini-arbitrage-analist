@@ -39,7 +39,7 @@ interface CompareAnalysesViewProps {
 const DEMO_SAVED_ANALYSES: SavedAnalysis[] = [
   {
     id: 'demo-fcsb-cfr',
-    savedAt: new Date(Date.now() - 3600000 * 24).toISOString(),
+    savedAt: '2026-08-29T12:00:00.000Z',
     request: {
       liga: 'SuperLiga România',
       home: 'FCSB',
@@ -100,12 +100,12 @@ const DEMO_SAVED_ANALYSES: SavedAnalysis[] = [
       ],
       missingData: ['Raportul meteo exact la ora jocului'],
       modelUsed: 'DeepSeek-V3 / Qwen-2.5 Swarm',
-      generatedAt: new Date(Date.now() - 3600000 * 24).toISOString(),
+      generatedAt: '2026-08-29T12:00:00.000Z',
     },
   },
   {
     id: 'demo-rapid-dinamo',
-    savedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
+    savedAt: '2026-08-29T24:00:00.000Z',
     request: {
       liga: 'SuperLiga România',
       home: 'Rapid București',
@@ -166,7 +166,7 @@ const DEMO_SAVED_ANALYSES: SavedAnalysis[] = [
       ],
       missingData: ['Formația oficială cu 1 oră înainte de start'],
       modelUsed: 'DeepSeek-R1 Swarm Synthesizer',
-      generatedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
+      generatedAt: '2026-08-29T24:00:00.000Z',
     },
   },
 ];
@@ -191,7 +191,7 @@ export function CompareAnalysesView({
       if (!alreadyPresent) {
         list.unshift({
           id: 'current-live-analysis',
-          savedAt: new Date().toISOString(),
+          savedAt: currentAnalysis.result.generatedAt || '',
           request: currentAnalysis.request,
           result: currentAnalysis.result,
         });

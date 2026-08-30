@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AnalyzeRequest } from '@/types/analysis';
 import { POPULAR_LEAGUES, PRESET_MATCHES } from '@/lib/data';
 import {
@@ -31,9 +31,15 @@ export function MatchForm({ initialData, onSubmit, isLoading }: MatchFormProps) 
   const [liga, setLiga] = useState(initialData.liga || 'SuperLiga România');
   const [home, setHome] = useState(initialData.home || 'Universitatea Craiova');
   const [away, setAway] = useState(initialData.away || 'Oțelul Galați');
-  const [date, setDate] = useState(
-    () => initialData.date || `${new Date().toISOString().slice(0, 10)} 20:30`
-  );
+  const [date, setDate] = useState(initialData.date || '');
+
+  useEffect(() => {
+    if (!initialData.date) {
+      queueMicrotask(() => {
+        setDate(`${new Date().toISOString().slice(0, 10)} 20:30`);
+      });
+    }
+  }, [initialData.date]);
   const [note, setNote] = useState(initialData.note || '');
 
   // Advanced Stats
