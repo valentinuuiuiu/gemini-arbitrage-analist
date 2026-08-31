@@ -247,24 +247,24 @@ export const FALLBACK_WORLDWIDE_MATCHES: OrchestratorMatch[] = [
     specialistTag: 'Value Edge',
   },
   {
-    id: 'orch-bayern-leverkusen',
+    id: 'orch-bayern-stuttgart',
     home: 'Bayern München',
-    away: 'Bayer Leverkusen',
+    away: 'VfB Stuttgart',
     league: 'Bundesliga',
     country: 'Germania',
-    date: 'Mâine 19:30',
-    market: 'Total Goluri & GG',
-    selection: 'Peste 2.5 Goluri & GG',
-    odds: 1.68,
-    confidence: 90,
+    date: 'Bundesliga Etapa 1',
+    market: '1 Solist & Peste 2.5 Goluri',
+    selection: '1 Solist & Peste 2.5 Goluri',
+    odds: 1.65,
+    confidence: 91,
     bookmaker: 'Superbet',
-    edge: 'Echipele cumulează o medie uluitoare de 4.1 xG per 90 minute',
+    edge: 'Bayern pe Allianz Arena contra Stuttgart are xG mediu de 2.60',
     last5Home: 'W-W-W-W-D',
-    last5Away: 'W-W-D-W-W',
-    homeXG: '2.55',
-    awayXG: '2.10',
+    last5Away: 'W-D-W-L-W',
+    homeXG: '2.60',
+    awayXG: '1.25',
     consensusScore: 4,
-    reasoning: 'Derby-ul fotbalului german de înaltă intensitate. Kane și Wirtz conduc două ofensive de clasă mondială.',
+    reasoning: 'Meciul din Bundesliga pe Allianz Arena: Bayern atacă masiv acasă, în timp ce Stuttgart încearcă riposta pe contraatac.',
     specialistTag: 'xG & Formă',
   },
   {
@@ -434,6 +434,12 @@ export function filterHallucinatedMatches(matches: OrchestratorMatch[]): Orchest
     { home: 'otelul', away: 'poli iasi' },
     { home: 'atletico', away: 'villarreal' },
     { home: 'rapid', away: 'hermannstadt' },
+    { home: 'bayern', away: 'leverkusen' },
+    { home: 'leverkusen', away: 'bayern' },
+    { home: 'bayern', away: 'bayer' },
+    { home: 'bayer', away: 'bayern' },
+    { home: 'dortmund', away: 'leipzig' },
+    { home: 'leipzig', away: 'dortmund' },
   ];
 
   return matches.filter((m) => {
@@ -474,8 +480,9 @@ function buildSwarmOrchestratorPrompt(
 
 ⛔ MANDAT STRICT ANTI-HALLUCINATION / FĂRĂ MECIURI FANTOMĂ:
 1. FOLOSEȘTE GOOGLE SEARCH PENTRU A CĂUTA MECIURILE REALE PROGRAMATE PENTRU ASTĂZI (${currentDateStr}) ȘI MÂINE în SuperLiga României, Premier League, La Liga, Serie A, Bundesliga, Eredivisie, Süper Lig, etc.
-2. ESTE ABSOLUT INTERZIS SĂ INVENTEZI PERECHI DE ECHIPE (de exemplu Voluntari vs Petrolul, AS Roma vs Lazio, Feyenoord vs AZ, Trabzonspor vs Besiktas).
-3. VERIFICĂ CĂ ECHIPA GAZDA ȘI ECHIPA OASPETE CHIAR JOACĂ UNA CONTRA CELEILALTE ÎN ZIUA RESPECTIVĂ! DACA NU JOACĂ AZI SAU MÂINE, NU O INCLUDE!
+2. VERIFICĂ CORECTITUDINEA ADVERSARILOR (de exemplu: Bayern München a jucat cu VfB Stuttgart în meciul de deschidere din Bundesliga, NOT cu Bayer Leverkusen; FCSB joacă cu UTA Arad; Rapid joacă cu Universitatea Craiova).
+3. ESTE ABSOLUT INTERZIS SĂ INVENTEZI PERECHI DE ECHIPE SAU SĂ ASOCIEZI ADVERSARI GREȘIȚI (de exemplu Voluntari vs Petrolul, AS Roma vs Lazio, Feyenoord vs AZ, Trabzonspor vs Besiktas).
+4. VERIFICĂ CĂ ECHIPA GAZDA ȘI ECHIPA OASPETE CHIAR JOACĂ UNA CONTRA CELEILALTE ÎN ZIUA RESPECTIVĂ! DACA NU JOACĂ AZI SAU MÂINE, NU O INCLUDE!
 
 📅 ANCORĂ TEMPORALĂ & CALIBRARE STRICTĂ LA DATE REALE:
 - Data curentă reală: ${currentDateStr} (${currentFormattedDate})
