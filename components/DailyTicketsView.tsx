@@ -15,7 +15,9 @@ import {
   TrendingUp,
   Award,
   BookOpen,
+  Share2,
 } from 'lucide-react';
+import { TicketExportModal } from './TicketExportModal';
 
 export function DailyTicketsView() {
   const [tickets, setTickets] = useState<DailyTicket[]>([]);
@@ -29,6 +31,7 @@ export function DailyTicketsView() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [exportTicket, setExportTicket] = useState<DailyTicket | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
@@ -321,29 +324,47 @@ export function DailyTicketsView() {
                     {ticket.generatedByModel || 'Swarm AI'}
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={() => handleCopyTicket(ticket)}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs flex items-center gap-1.5 transition-colors"
-                  >
-                    {copiedId === ticket.id ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-400">Copiat!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copiază Bilet</span>
-                      </>
-                    )}
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setExportTicket(ticket)}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                      title="Export PNG"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Share</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyTicket(ticket)}
+                      className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                    >
+                      {copiedId === ticket.id ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="text-emerald-400">Copiat!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copiază</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {/* Export Modal */}
+      <TicketExportModal
+        isOpen={!!exportTicket}
+        onClose={() => setExportTicket(null)}
+        ticket={exportTicket}
+      />
     </div>
   );
 }
