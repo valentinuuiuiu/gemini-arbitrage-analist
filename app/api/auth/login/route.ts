@@ -1,4 +1,4 @@
-import { safeParseRequestBody } from '@/lib/api-helper';
+import { safeParseRequestBody } from '@/app/applet/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { findUserByEmail } from '@/lib/db';

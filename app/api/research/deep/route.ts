@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { executeMatchDeepResearch } from '@/lib/deep-research';
-import { safeParseRequestBody } from '@/lib/api-helper';
+import { safeParseRequestBody } from '@/app/applet/lib/api-helper';
 
 export async function POST(req: NextRequest) {
   try {

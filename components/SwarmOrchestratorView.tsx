@@ -2,7 +2,7 @@
 let msgCounter = 0;
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { safeParseJsonResponse } from '@/lib/api-helper';
+import { safeParseJsonResponse } from '@/app/applet/lib/api-helper';
 import {
   OrchestratorMessage,
   OrchestratorMatch,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeSwarmOrchestrator } from '@/lib/orchestrator-service';
 import { OrchestratorRequest } from '@/types/orchestrator';
-import { safeParseRequestBody } from '@/lib/api-helper';
+import { safeParseRequestBody } from '@/app/applet/lib/api-helper';
 
 export async function POST(req: NextRequest) {
   try {

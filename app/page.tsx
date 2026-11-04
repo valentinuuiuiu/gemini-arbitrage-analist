@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useState, useCallback } from 'react';
-import { safeParseJsonResponse } from '@/lib/api-helper';
+import { safeParseJsonResponse } from '@/app/applet/lib/api-helper';
 import { useSearchParams } from 'next/navigation';
 import { AnalyzeRequest, AnalysisVerdict, SavedAnalysis } from '@/types/analysis';
 import { Navbar } from '@/components/Navbar';

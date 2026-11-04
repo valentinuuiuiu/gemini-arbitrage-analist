@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUserFromRequest } from '@/lib/auth';
 import { updateUserSettings } from '@/lib/db';
-import { safeParseRequestBody } from '@/lib/api-helper';
+import { safeParseRequestBody } from '@/app/applet/lib/api-helper';
 
 export async function GET(req: NextRequest) {
   try {

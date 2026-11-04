@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { safeParseJsonResponse, safeParseRequestBody } from '@/lib/api-helper';
+import { safeParseJsonResponse, safeParseRequestBody } from '@/app/applet/lib/api-helper';
 
 export async function POST(req: NextRequest) {
   try {

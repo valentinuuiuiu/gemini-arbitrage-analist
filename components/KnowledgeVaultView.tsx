@@ -1,6 +1,6 @@
 'use client';
 
-import { safeParseJsonResponse } from '@/lib/api-helper';
+import { safeParseJsonResponse } from '@/app/applet/lib/api-helper';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { KnowledgeDoc } from '@/types/analysis';

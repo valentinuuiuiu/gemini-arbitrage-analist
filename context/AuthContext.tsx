@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { safeParseJsonResponse } from '@/lib/api-helper';
+import { safeParseJsonResponse } from '@/app/applet/lib/api-helper';
 
 export interface UserSettings {
   routerUrl?: string;

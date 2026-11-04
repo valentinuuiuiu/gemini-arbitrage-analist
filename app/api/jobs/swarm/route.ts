@@ -1,4 +1,4 @@
-import { safeParseRequestBody } from '@/lib/api-helper';
+import { safeParseRequestBody } from '@/app/applet/lib/api-helper';
 import { NextRequest, NextResponse } from 'next/server';
 import { getLongJobById, getRecentLongJobs } from '@/lib/db';
 import { startBackgroundSwarmJob } from '@/lib/swarm-runner';
